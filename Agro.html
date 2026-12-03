@@ -1,0 +1,2325 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <title>AGRO MARKET — Аграрная торговая площадка России</title>
+
+  <!-- Telegram WebApp SDK -->
+  <script src="https://telegram.org/js/telegram-web-app.js"></script>
+
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          colors: {
+            agro: {
+              dark: '#112A1F',
+              green: '#1A3C2D',
+              gold: '#C89B3C',
+              goldLight: '#E2BC6B',
+              beige: '#F5F1E8',
+              text: '#18261F',
+              muted: '#5E6D64',
+              border: '#E5DEC9'
+            }
+          },
+          fontFamily: {
+            sans: ['Inter', '-apple-system', 'BlinkMacSystemFont', 'Segoe UI', 'Roboto', 'sans-serif']
+          }
+        }
+      }
+    };
+  </script>
+
+  <!-- Google Fonts: Inter -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+
+  <style>
+    :root {
+      --safe-top: env(safe-area-inset-top, 0px);
+      --safe-bottom: env(safe-area-inset-bottom, 0px);
+    }
+
+    * {
+      -webkit-tap-highlight-color: transparent;
+      box-sizing: border-box;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      background-color: #F5F1E8;
+      color: #18261F;
+      font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+      overflow-x: hidden;
+      overscroll-behavior-y: none;
+    }
+
+    .safe-top {
+      padding-top: max(12px, var(--safe-top));
+    }
+
+    .safe-bottom {
+      padding-bottom: max(10px, var(--safe-bottom));
+    }
+
+    .main-scroll {
+      padding-bottom: calc(92px + var(--safe-bottom));
+    }
+
+    /* Hide scrollbar for horizontal lists */
+    .no-scrollbar::-webkit-scrollbar {
+      display: none;
+    }
+    .no-scrollbar {
+      -ms-overflow-style: none;
+      scrollbar-width: none;
+    }
+
+    /* Smooth modal animations */
+    @keyframes slideUp {
+      from { transform: translateY(100%); opacity: 0.7; }
+      to { transform: translateY(0); opacity: 1; }
+    }
+    @keyframes fadeIn {
+      from { opacity: 0; }
+      to { opacity: 1; }
+    }
+    .animate-slide-up {
+      animation: slideUp 0.28s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+    }
+    .animate-fade-in {
+      animation: fadeIn 0.2s ease-out forwards;
+    }
+
+    /* Gold shimmer gradient */
+    .gold-gradient {
+      background: linear-gradient(135deg, #C89B3C 0%, #E2BC6B 55%, #B88728 100%);
+    }
+    .agro-gradient {
+      background: linear-gradient(135deg, #112A1F 0%, #1A3C2D 100%);
+    }
+
+    /* Line clamping */
+    .line-clamp-2 {
+      display: -webkit-box;
+      -webkit-line-clamp: 2;
+      -webkit-box-orient: vertical;
+      overflow: hidden;
+    }
+  </style>
+</head>
+<body class="bg-agro-beige text-agro-text antialiased selection:bg-agro-gold/30">
+
+  <!-- ==================== APP SHELL ==================== -->
+  <div id="app" class="max-w-xl mx-auto min-h-screen relative bg-agro-beige shadow-sm">
+
+    <!-- TOP HEADER -->
+    <header class="sticky top-0 z-30 agro-gradient text-white safe-top px-4 pb-3 shadow-md rounded-b-2xl">
+      <div class="flex items-center justify-between gap-2">
+        <!-- Brand Logo -->
+        <button onclick="UIController.navigate('home')" class="flex items-center gap-2.5 text-left active:opacity-80 transition">
+          <div class="w-10 h-10 rounded-xl gold-gradient flex items-center justify-center shadow-md shrink-0">
+            <!-- Shield + Wheat SVG -->
+            <svg class="w-6 h-6 text-agro-dark" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M12 2L4 5v6c0 5.55 3.84 10.74 8 12 4.16-1.26 8-6.45 8-12V5l-8-3z" fill="#112A1F" fill-opacity="0.12"/>
+              <path d="M12 18V7"/>
+              <path d="M12 10c-2 0-3-1.5-3-3 1.5 0 3 1 3 3z"/>
+              <path d="M12 10c2 0 3-1.5 3-3-1.5 0-3 1-3 3z"/>
+              <path d="M12 14c-2 0-3-1.5-3-3 1.5 0 3 1 3 3z"/>
+              <path d="M12 14c2 0 3-1.5 3-3-1.5 0-3 1-3 3z"/>
+            </svg>
+          </div>
+          <div>
+            <div class="font-extrabold text-[15px] tracking-wide leading-tight flex items-center gap-1">
+              AGRO <span class="text-agro-goldLight">MARKET</span>
+            </div>
+            <div class="text-[11px] text-white/70 leading-tight">Аграрная площадка РФ</div>
+          </div>
+        </button>
+
+        <!-- Right Controls: Region + Notifications -->
+        <div class="flex items-center gap-2">
+          <button onclick="UIController.openRegionModal()" class="flex items-center gap-1.5 bg-white/10 hover:bg-white/15 active:scale-95 transition px-3 py-2 rounded-xl text-xs font-medium max-w-[140px]">
+            <svg class="w-3.5 h-3.5 text-agro-goldLight shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2">
+              <path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z"/><circle cx="12" cy="10" r="3"/>
+            </svg>
+            <span id="header-region-label" class="truncate">Вся Россия</span>
+          </button>
+
+          <button onclick="UIController.openNotificationsModal()" aria-label="Уведомления" class="relative w-10 h-10 rounded-xl bg-white/10 hover:bg-white/15 active:scale-95 transition flex items-center justify-center">
+            <svg class="w-5 h-5 text-white" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+              <path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.73 21a2 2 0 0 1-3.46 0"/>
+            </svg>
+            <span id="notif-badge" class="hidden absolute -top-1 -right-1 min-w-[18px] h-[18px] px-1 rounded-full bg-agro-gold text-agro-dark text-[10px] font-bold flex items-center justify-center shadow">0</span>
+          </button>
+        </div>
+      </div>
+    </header>
+
+    <!-- MAIN DYNAMIC VIEWPORT -->
+    <main id="main-content" class="main-scroll px-3.5 pt-3.5">
+      <!-- Rendered dynamically by UIController -->
+    </main>
+
+    <!-- BOTTOM NAVIGATION BAR (5 ITEMS) -->
+    <nav class="fixed bottom-0 left-1/2 -translate-x-1/2 w-full max-w-xl bg-white/95 backdrop-blur-md border-t border-agro-border safe-bottom z-30 shadow-[0_-4px_20px_rgba(17,42,31,0.06)]">
+      <div class="grid grid-cols-5 items-end px-1.5 pt-1.5">
+        <!-- 1. Home -->
+        <button onclick="UIController.navigate('home')" data-nav="home" class="nav-btn flex flex-col items-center justify-center py-1.5 rounded-xl text-agro-muted transition">
+          <svg class="w-6 h-6 mb-0.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><polyline points="9 22 9 12 15 12 15 22"/>
+          </svg>
+          <span class="text-[10px] font-semibold">Главная</span>
+        </button>
+
+        <!-- 2. Exchange -->
+        <button onclick="UIController.navigate('exchange')" data-nav="exchange" class="nav-btn flex flex-col items-center justify-center py-1.5 rounded-xl text-agro-muted transition">
+          <svg class="w-6 h-6 mb-0.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <polyline points="22 7 13.5 15.5 8.5 10.5 2 17"/><polyline points="16 7 22 7 22 13"/>
+          </svg>
+          <span class="text-[10px] font-semibold">Биржа</span>
+        </button>
+
+        <!-- 3. Create (Gold Highlighted) -->
+        <button onclick="UIController.navigate('create')" data-nav="create" class="flex flex-col items-center justify-center -mt-4 pb-1 active:scale-95 transition">
+          <div class="w-12 h-12 rounded-2xl gold-gradient text-agro-dark shadow-lg flex items-center justify-center border-2 border-white">
+            <svg class="w-7 h-7" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5">
+              <line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/>
+            </svg>
+          </div>
+          <span class="text-[10px] font-bold text-agro-dark mt-1">Подать</span>
+        </button>
+
+        <!-- 4. Favorites -->
+        <button onclick="UIController.navigate('favorites')" data-nav="favorites" class="nav-btn relative flex flex-col items-center justify-center py-1.5 rounded-xl text-agro-muted transition">
+          <div class="relative">
+            <svg class="w-6 h-6 mb-0.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+              <path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z"/>
+            </svg>
+            <span id="fav-badge" class="hidden absolute -top-1 -right-2 min-w-[16px] h-[16px] px-1 rounded-full bg-agro-dark text-agro-goldLight text-[9px] font-bold flex items-center justify-center">0</span>
+          </div>
+          <span class="text-[10px] font-semibold">Избранное</span>
+        </button>
+
+        <!-- 5. Profile -->
+        <button onclick="UIController.navigate('profile')" data-nav="profile" class="nav-btn relative flex flex-col items-center justify-center py-1.5 rounded-xl text-agro-muted transition">
+          <div class="relative">
+            <svg class="w-6 h-6 mb-0.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+              <path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/>
+            </svg>
+            <span id="chat-badge" class="hidden absolute -top-1 -right-2 min-w-[16px] h-[16px] px-1 rounded-full bg-red-600 text-white text-[9px] font-bold flex items-center justify-center">0</span>
+          </div>
+          <span class="text-[10px] font-semibold">Профиль</span>
+        </button>
+      </div>
+    </nav>
+  </div>
+
+  <!-- ==================== MODAL LAYER ==================== -->
+  <div id="modal-root" class="fixed inset-0 z-50 hidden">
+    <!-- Backdrop -->
+    <div id="modal-backdrop" onclick="UIController.closeModal()" class="absolute inset-0 bg-agro-dark/60 backdrop-blur-[2px] animate-fade-in"></div>
+    <!-- Modal Sheet Container -->
+    <div id="modal-container" class="absolute inset-x-0 bottom-0 max-w-xl mx-auto max-h-[92vh] bg-agro-beige rounded-t-3xl shadow-2xl overflow-hidden flex flex-col animate-slide-up">
+      <!-- Dynamic modal content -->
+    </div>
+  </div>
+
+  <!-- ==================== TOAST CONTAINER ==================== -->
+  <div id="toast-container" class="fixed top-20 left-1/2 -translate-x-1/2 z-[60] w-[92%] max-w-md pointer-events-none flex flex-col gap-2 items-center"></div>
+
+  <!-- ==================== APPLICATION LOGIC ==================== -->
+  <script>
+    'use strict';
+
+    /**
+     * =========================================================================
+     * 1. AppConfig — Константы, 10 категорий, регионы РФ/СНГ, тарифы
+     * =========================================================================
+     */
+    const AppConfig = {
+      APP_NAME: 'AGRO MARKET',
+      VERSION: '1.0.0 Core MVP',
+
+      CATEGORIES: [
+        {
+          id: 'machinery',
+          name: 'Сельхозтехника',
+          short: 'Техника',
+          color: '#1A3C2D',
+          accent: '#C89B3C',
+          icon: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="7" cy="17" r="3"/><circle cx="17" cy="17" r="2"/><path d="M10 17h5"/><path d="M4 17H2v-4l2-1h5l2-5h4l2 5h3v5h-1"/><path d="M11 7V4h4"/></svg>`
+        },
+        {
+          id: 'grain',
+          name: 'Зерно и урожай',
+          short: 'Зерно',
+          color: '#8C6214',
+          accent: '#E2BC6B',
+          icon: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22V8"/><path d="M12 12c-3 0-5-2-5-5 3 0 5 2 5 5z"/><path d="M12 12c3 0 5-2 5-5-3 0-5 2-5 5z"/><path d="M12 17c-3 0-5-2-5-5 3 0 5 2 5 5z"/><path d="M12 17c3 0 5-2 5-5-3 0-5 2-5 5z"/><path d="M12 7c-2-2-2-4 0-5 2 1 2 3 0 5z"/></svg>`
+        },
+        {
+          id: 'seeds',
+          name: 'Семена и удобрения',
+          short: 'Семена',
+          color: '#23533A',
+          accent: '#7EC897',
+          icon: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22V12"/><path d="M12 12C12 7 7 4 3 4c0 5 3 8 9 8z"/><path d="M12 12c0-5 5-8 9-8 0 5-3 8-9 8z"/><path d="M7 22h10"/></svg>`
+        },
+        {
+          id: 'parts',
+          name: 'Запчасти',
+          short: 'Запчасти',
+          color: '#34495E',
+          accent: '#C89B3C',
+          icon: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>`
+        },
+        {
+          id: 'agronomists',
+          name: 'Агрономы',
+          short: 'Агрономы',
+          color: '#1E4D3B',
+          accent: '#E2BC6B',
+          icon: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M16 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="8.5" cy="7" r="4"/><path d="M17 11l2 2 4-4"/></svg>`
+        },
+        {
+          id: 'services',
+          name: 'Услуги',
+          short: 'Услуги',
+          color: '#2C5E4F',
+          accent: '#E2BC6B',
+          icon: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.77-3.77a6 6 0 0 1-7.94 7.94l-6.91 6.91a2.12 2.12 0 0 1-3-3l6.91-6.91a6 6 0 0 1 7.94-7.94l-3.76 3.76z"/></svg>`
+        },
+        {
+          id: 'livestock',
+          name: 'Животноводство',
+          short: 'Животные',
+          color: '#6D4C3D',
+          accent: '#E2BC6B',
+          icon: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 11c0-3 2-5 5-5h6c3 0 5 2 5 5v4a3 3 0 0 1-3 3h-1v3h-2v-3H10v3H8v-3H7a3 3 0 0 1-3-3v-4z"/><path d="M4 8L2 6"/><path d="M20 8l2-2"/><circle cx="9" cy="11" r="1"/><circle cx="15" cy="11" r="1"/></svg>`
+        },
+        {
+          id: 'land',
+          name: 'Земля и недвижимость',
+          short: 'Земля',
+          color: '#3A5A40',
+          accent: '#E2BC6B',
+          icon: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><polygon points="3 6 9 3 15 6 21 3 21 18 15 21 9 18 3 21"/><line x1="9" y1="3" x2="9" y2="18"/><line x1="15" y1="6" x2="15" y2="21"/></svg>`
+        },
+        {
+          id: 'logistics',
+          name: 'Перевозки',
+          short: 'Перевозки',
+          color: '#2B3A4A',
+          accent: '#E2BC6B',
+          icon: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="1" y="3" width="15" height="13"/><polygon points="16 8 20 8 23 11 23 16 16 16 16 8"/><circle cx="5.5" cy="18.5" r="2.5"/><circle cx="18.5" cy="18.5" r="2.5"/></svg>`
+        },
+        {
+          id: 'jobs',
+          name: 'Работа',
+          short: 'Работа',
+          color: '#112A1F',
+          accent: '#C89B3C',
+          icon: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="7" width="20" height="14" rx="2"/><path d="M16 21V5a2 2 0 0 0-2-2h-4a2 2 0 0 0-2 2v16"/></svg>`
+        }
+      ],
+
+      REGIONS: [
+        'Вся Россия',
+        'Краснодарский край',
+        'Ростовская область',
+        'Ставропольский край',
+        'Воронежская область',
+        'Белгородская область',
+        'Курская область',
+        'Тамбовская область',
+        'Липецкая область',
+        'Волгоградская область',
+        'Саратовская область',
+        'Самарская область',
+        'Республика Татарстан',
+        'Республика Башкортостан',
+        'Оренбургская область',
+        'Алтайский край',
+        'Новосибирская область',
+        'Омская область',
+        'Тюменская область',
+        'Челябинская область',
+        'Московская область',
+        'Пензенская область',
+        'Орловская область',
+        'Красноярский край'
+      ],
+
+      CIS_EXPANSION: [
+        { name: 'Казахстан', status: 'Скоро запуск (Q3)' },
+        { name: 'Беларусь', status: 'Скоро запуск (Q3)' }
+      ],
+
+      UNITS: ['₽', '₽/т', '₽/га', '₽/час', '₽/мес', '₽/гол', '₽/км'],
+
+      ROLES: ['Фермер / КФХ', 'Покупатель / Трейдер', 'Поставщик / Дилер', 'Агроном / Эксперт'],
+
+      TARIFFS: [
+        {
+          id: 'free',
+          name: 'Базовый',
+          price: '0 ₽',
+          period: 'навсегда',
+          badge: 'Старт',
+          features: ['До 5 активных объявлений', 'Доступ к Аграрной бирже', 'Чаты с покупателями']
+        },
+        {
+          id: 'vip',
+          name: 'VIP-объявление',
+          price: '490 ₽',
+          period: '7 дней',
+          badge: 'x5 просмотров',
+          features: ['Закрепление вверху каталога', 'Золотая рамка и бейдж VIP', 'Приоритет в поиске по региону']
+        },
+        {
+          id: 'pro',
+          name: 'Бизнес PRO',
+          price: '2 990 ₽',
+          period: 'в месяц',
+          badge: 'Хит для КФХ и дилеров',
+          features: ['Безлимит объявлений', 'Значок «Проверенный PRO»', '3 бесплатных VIP-поднятия', 'Аналитика цен и спроса']
+        }
+      ]
+    };
+
+    /**
+     * =========================================================================
+     * 2. TelegramService — Обертка над Telegram WebApp SDK
+     * =========================================================================
+     */
+    const TelegramService = {
+      tg: null,
+      isTelegram: false,
+
+      init() {
+        try {
+          if (window.Telegram && window.Telegram.WebApp) {
+            this.tg = window.Telegram.WebApp;
+            this.isTelegram = Boolean(this.tg.initData);
+            this.tg.ready();
+            this.tg.expand();
+            if (this.tg.setHeaderColor) {
+              this.tg.setHeaderColor('#112A1F');
+            }
+            if (this.tg.setBackgroundColor) {
+              this.tg.setBackgroundColor('#F5F1E8');
+            }
+          }
+        } catch (err) {
+          console.warn('Telegram WebApp SDK init fallback:', err);
+        }
+      },
+
+      getUser() {
+        try {
+          const u = this.tg && this.tg.initDataUnsafe && this.tg.initDataUnsafe.user;
+          if (u) {
+            return {
+              id: String(u.id),
+              name: [u.first_name, u.last_name].filter(Boolean).join(' ') || 'Фермер',
+              username: u.username ? `@${u.username}` : '',
+              avatarLetter: (u.first_name || 'А')[0].toUpperCase(),
+              isTelegramAuth: true
+            };
+          }
+        } catch (e) {}
+        return {
+          id: 'demo_farmer_1',
+          name: 'Алексей Громов',
+          username: '@gromov_agro',
+          avatarLetter: 'А',
+          isTelegramAuth: false
+        };
+      },
+
+      haptic(type = 'light') {
+        try {
+          if (this.tg && this.tg.HapticFeedback) {
+            if (type === 'success' || type === 'warning' || type === 'error') {
+              this.tg.HapticFeedback.notificationOccurred(type);
+            } else {
+              this.tg.HapticFeedback.impactOccurred(type);
+            }
+          }
+        } catch (e) {}
+      }
+    };
+
+    /**
+     * =========================================================================
+     * 3. SeedData — 16 реалистичных объявлений + котировки Биржи зерна
+     * =========================================================================
+     */
+    const SeedData = {
+      /**
+       * Генерирует качественную стилизованную SVG-карточку для стартовых объявлений
+       */
+      makeBannerSVG(catId, titleShort, badgeText) {
+        const cat = AppConfig.CATEGORIES.find(c => c.id === catId) || AppConfig.CATEGORIES[0];
+        const svg = `
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 260" width="400" height="260">
+            <defs>
+              <linearGradient id="g_${catId}" x1="0" y1="0" x2="1" y2="1">
+                <stop offset="0%" stop-color="${cat.color}"/>
+                <stop offset="100%" stop-color="#112A1F"/>
+              </linearGradient>
+              <pattern id="p_${catId}" width="24" height="24" patternUnits="userSpaceOnUse">
+                <circle cx="2" cy="2" r="1" fill="${cat.accent}" fill-opacity="0.16"/>
+              </pattern>
+            </defs>
+            <rect width="400" height="260" fill="url(#g_${catId})"/>
+            <rect width="400" height="260" fill="url(#p_${catId})"/>
+            <circle cx="340" cy="40" r="90" fill="${cat.accent}" fill-opacity="0.12"/>
+            <circle cx="50" cy="240" r="80" fill="#ffffff" fill-opacity="0.05"/>
+            <g transform="translate(152, 58) scale(4)" stroke="${cat.accent}" fill="none" stroke-width="1.4" opacity="0.9">
+              ${cat.icon.replace(/<svg[^>]*>|<\/svg>/g, '')}
+            </g>
+            <rect x="20" y="196" width="360" height="44" rx="12" fill="#112A1F" fill-opacity="0.55"/>
+            <text x="34" y="223" fill="#F5F1E8" font-family="Inter, Arial, sans-serif" font-size="15" font-weight="700">${titleShort}</text>
+            <text x="366" y="223" text-anchor="end" fill="${cat.accent}" font-family="Inter, Arial, sans-serif" font-size="12" font-weight="700">${badgeText}</text>
+          </svg>
+        `;
+        return 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg.trim());
+      },
+
+      getInitialListings() {
+        return [
+          {
+            id: 'ad_101',
+            category: 'machinery',
+            title: 'Трактор Кировец К-744Р4 Премиум, 2021 г.',
+            price: 9450000,
+            unit: '₽',
+            region: 'Краснодарский край',
+            date: 'Сегодня, 10:15',
+            createdAt: Date.now() - 3600 * 1000 * 2,
+            vip: true,
+            verified: true,
+            pro: true,
+            specs: 'Наработка 2 150 м/ч • Двигатель Mercedes 428 л.с. • Полный пакет документов',
+            description: 'Отличное техническое состояние, один собственник — крупное КФХ. Своевременное ТО у официального дилера. Готов к выходу в поле, возможен лизинг и безнал с НДС.',
+            seller: { id: 's1', name: 'ООО «КубаньАгроТех»', rating: 4.9, reviews: 42, phone: '+7 (918) 442-19-80', telegram: '@kuban_agrotech', pro: true },
+            image: this.makeBannerSVG('machinery', 'Кировец К-744Р4', '428 л.с.')
+          },
+          {
+            id: 'ad_102',
+            category: 'grain',
+            title: 'Пшеница озимая 3 класс (клейковина 25%)',
+            price: 16800,
+            unit: '₽/т',
+            region: 'Ростовская область',
+            date: 'Сегодня, 09:40',
+            createdAt: Date.now() - 3600 * 1000 * 3,
+            vip: true,
+            verified: true,
+            pro: true,
+            specs: 'Объем: 1 500 тонн • Протеин 13.4% • Натура 785 г/л • ГОСТ',
+            description: 'Продаем партию продовольственной пшеницы 3 класса урожая текущего года. Хранение на сертифицированном элеваторе, погрузка в зерновозы и ж/д вагоны. Цена с НДС 10%.',
+            seller: { id: 's2', name: 'КФХ «Донской Колос»', rating: 4.9, reviews: 28, phone: '+7 (928) 115-77-04', telegram: '@donskoy_kolos', pro: true },
+            image: this.makeBannerSVG('grain', 'Пшеница 3 класс', '1 500 т')
+          },
+          {
+            id: 'ad_103',
+            category: 'machinery',
+            title: 'Комбайн зерноуборочный RSM 161 с жаткой 9м',
+            price: 14900000,
+            unit: '₽',
+            region: 'Ставропольский край',
+            date: 'Вчера, 18:20',
+            createdAt: Date.now() - 3600 * 1000 * 16,
+            vip: false,
+            verified: true,
+            pro: true,
+            specs: '2020 г.в. • Наработка 1 480 м/ч • Жатка Power Stream 900',
+            description: 'Высокопроизводительный комбайн, бережная эксплуатация. В комплекте тележка для жатки и комплект новых ремней. Осмотр в Ставропольском крае.',
+            seller: { id: 's3', name: 'Агрохолдинг «Степь-Юг»', rating: 4.8, reviews: 19, phone: '+7 (962) 400-88-12', telegram: '@step_yug', pro: true },
+            image: this.makeBannerSVG('machinery', 'RSM 161 + жатка 9м', '2020 г.в.')
+          },
+          {
+            id: 'ad_104',
+            category: 'grain',
+            title: 'Подсолнечник масличный (масличность 49%)',
+            price: 39500,
+            unit: '₽/т',
+            region: 'Воронежская область',
+            date: 'Сегодня, 11:05',
+            createdAt: Date.now() - 3600 * 1000 * 1,
+            vip: true,
+            verified: true,
+            pro: false,
+            specs: 'Объем: 600 тонн • Влажность 7.2% • Сорность 1.8%',
+            description: 'Чистый сухой подсолнечник с собственного тока. Быстрая отгрузка, весовая на территории. Возможна доставка нашим транспортом по ЦФО.',
+            seller: { id: 's4', name: 'ИП Самойлов В.Н.', rating: 4.7, reviews: 14, phone: '+7 (903) 651-22-90', telegram: '@samoilov_vrn', pro: false },
+            image: this.makeBannerSVG('grain', 'Подсолнечник 49%', '600 т')
+          },
+          {
+            id: 'ad_105',
+            category: 'seeds',
+            title: 'Селитра аммиачная марка Б (биг-бэг 1000 кг)',
+            price: 26400,
+            unit: '₽/т',
+            region: 'Республика Татарстан',
+            date: 'Вчера, 15:10',
+            createdAt: Date.now() - 3600 * 1000 * 20,
+            vip: false,
+            verified: true,
+            pro: true,
+            specs: 'Азот 34.4% • Прямые поставки с завода • Склад Казань / Набережные Челны',
+            description: 'Минеральные удобрения в наличии на складах. Отгрузка от 20 тонн, гибкая система скидок при объеме от 100 тонн. Полный пакет сертификатов качества.',
+            seller: { id: 's5', name: 'ТД «АгроХимПоволжье»', rating: 5.0, reviews: 63, phone: '+7 (987) 290-45-11', telegram: '@agrohim_rt', pro: true },
+            image: this.makeBannerSVG('seeds', 'Аммиачная селитра', 'ГОСТ 2-2013')
+          },
+          {
+            id: 'ad_106',
+            category: 'seeds',
+            title: 'Семена озимой пшеницы «Таня» (Элита)',
+            price: 34000,
+            unit: '₽/т',
+            region: 'Краснодарский край',
+            date: '2 дня назад',
+            createdAt: Date.now() - 3600 * 1000 * 44,
+            vip: false,
+            verified: true,
+            pro: false,
+            specs: 'Всхожесть 97% • Протравлены • Фасовка биг-бэг 800 кг',
+            description: 'Оригинальные элитные семена селекции НЦЗ им. П.П. Лукьяненко. Высокая устойчивость к полеганию и болезням. Потенциал урожайности до 105 ц/га.',
+            seller: { id: 's6', name: 'Семхоз «Нива Кубани»', rating: 4.9, reviews: 31, phone: '+7 (918) 311-50-77', telegram: '@niva_seeds', pro: false },
+            image: this.makeBannerSVG('seeds', 'Семена «Таня» Элита', '97% всх.')
+          },
+          {
+            id: 'ad_107',
+            category: 'parts',
+            title: 'Комплект форсунок Common Rail для John Deere 8R',
+            price: 185000,
+            unit: '₽',
+            region: 'Белгородская область',
+            date: 'Вчера, 14:00',
+            createdAt: Date.now() - 3600 * 1000 * 22,
+            vip: false,
+            verified: true,
+            pro: true,
+            specs: 'Оригинал RE531209 • 6 шт. в наличии • Отправка СДЭК / ПЭК в день заказа',
+            description: 'Новые оригинальные топливные форсунки на двигатели PowerTech 9.0L. Гарантия 12 месяцев. Также в наличии ремкомплекты, фильтры и гидравлика на импортную технику.',
+            seller: { id: 's7', name: 'АгроЗапчасть PRO', rating: 4.8, reviews: 54, phone: '+7 (910) 322-09-15', telegram: '@agrozapchast_pro', pro: true },
+            image: this.makeBannerSVG('parts', 'Форсунки John Deere', 'В наличии')
+          },
+          {
+            id: 'ad_108',
+            category: 'agronomists',
+            title: 'Главный агроном-консультант: аудит полей и СЗР',
+            price: 15000,
+            unit: '₽/га',
+            region: 'Воронежская область',
+            date: 'Сегодня, 08:30',
+            createdAt: Date.now() - 3600 * 1000 * 4,
+            vip: true,
+            verified: true,
+            pro: true,
+            specs: 'Стаж 18 лет • Зерновые, масличные, сахарная свекла • Выезд и онлайн',
+            description: 'Провожу диагностику посевов, составляю технологические карты, оптимизирую схемы питания и защиты растений. Снижение затрат на СЗР до 20% без потери урожайности.',
+            seller: { id: 's8', name: 'Игорь Николаевич Ковалев', rating: 5.0, reviews: 37, phone: '+7 (951) 550-33-21', telegram: '@agro_expert_kovalev', pro: true },
+            image: this.makeBannerSVG('agronomists', 'Аудит полей и СЗР', 'Стаж 18 лет')
+          },
+          {
+            id: 'ad_109',
+            category: 'services',
+            title: 'Уборка урожая комбайнами CLAAS Tucano (5 ед.)',
+            price: 3800,
+            unit: '₽/га',
+            region: 'Саратовская область',
+            date: 'Вчера, 19:45',
+            createdAt: Date.now() - 3600 * 1000 * 15,
+            vip: false,
+            verified: true,
+            pro: false,
+            specs: 'Свободны с 10 июля • Свои опытные механизаторы • Любая форма оплаты',
+            description: 'Оказываем услуги по уборке зерновых и масличных культур. Парк из 5 комбайнов CLAAS Tucano 570 с жатками 7.5–9 м. Оперативный перегон по Поволжью.',
+            seller: { id: 's9', name: 'ООО «Поволжье-Сервис»', rating: 4.8, reviews: 22, phone: '+7 (927) 104-66-88', telegram: '@povolzhie_agro', pro: false },
+            image: this.makeBannerSVG('services', 'Уборка CLAAS (5 ед.)', '3 800 ₽/га')
+          },
+          {
+            id: 'ad_110',
+            category: 'services',
+            title: 'Обработка полей агродронами (десикация, СЗР)',
+            price: 1150,
+            unit: '₽/га',
+            region: 'Ростовская область',
+            date: '2 дня назад',
+            createdAt: Date.now() - 3600 * 1000 * 48,
+            vip: false,
+            verified: true,
+            pro: true,
+            specs: 'DJI Agras T40 • До 400 га в сутки • Без вытаптывания колеи',
+            description: 'Ультрамалообъемное опрыскивание подсолнечника, кукурузы и садов. Экономия воды до 90% и препаратов до 25%. Работаем в ночные смены.',
+            seller: { id: 's10', name: 'АгроДрон Юг', rating: 4.9, reviews: 45, phone: '+7 (918) 890-12-34', telegram: '@agrodron_yug', pro: true },
+            image: this.makeBannerSVG('services', 'Агродроны DJI T40', '400 га/сут')
+          },
+          {
+            id: 'ad_111',
+            category: 'livestock',
+            title: 'Нетели голштинской породы (племенные, с ВетСправкой)',
+            price: 215000,
+            unit: '₽/гол',
+            region: 'Республика Башкортостан',
+            date: 'Вчера, 12:30',
+            createdAt: Date.now() - 3600 * 1000 * 24,
+            vip: false,
+            verified: true,
+            pro: true,
+            specs: 'Стельность 5–7 мес • Продуктивность матерей > 9 500 кг • Меркурий',
+            description: 'Племенной репродуктор реализует высокопродуктивных нетелей. Все прививки по графику, чистые по лейкозу. Помощь с доставкой скотовозами.',
+            seller: { id: 's11', name: 'Племзавод «Урал-Молоко»', rating: 4.9, reviews: 18, phone: '+7 (917) 440-18-99', telegram: '@ural_moloko', pro: true },
+            image: this.makeBannerSVG('livestock', 'Нетели Голштинские', 'Племстатус')
+          },
+          {
+            id: 'ad_112',
+            category: 'land',
+            title: 'Земля сельхозназначения 850 га (чернозем, в собственности)',
+            price: 155000,
+            unit: '₽/га',
+            region: 'Тамбовская область',
+            date: 'Сегодня, 07:50',
+            createdAt: Date.now() - 3600 * 1000 * 5,
+            vip: true,
+            verified: true,
+            pro: false,
+            specs: 'Единый массив • Кадастр чистый • Подъезд асфальт • Элеватор 12 км',
+            description: 'Продается плодородная пашня, обрабатывается каждый год, соблюден севооборот. Идеально под зерновые, сою и свеклу. Прямая продажа от собственника.',
+            seller: { id: 's12', name: 'Земельный фонд ЦФО', rating: 4.7, reviews: 11, phone: '+7 (920) 233-71-00', telegram: '@land_cfo', pro: false },
+            image: this.makeBannerSVG('land', 'Чернозем 850 га', 'Собственность')
+          },
+          {
+            id: 'ad_113',
+            category: 'logistics',
+            title: 'Перевозка зерна зерновозами КАМАЗ / Scania (до 30 т)',
+            price: 110,
+            unit: '₽/км',
+            region: 'Алтайский край',
+            date: 'Сегодня, 11:20',
+            createdAt: Date.now() - 3600 * 1000 * 1.5,
+            vip: false,
+            verified: true,
+            pro: true,
+            specs: '12 собственных сцепок • Пологи, ГЛОНАСС • НДС / Без НДС',
+            description: 'Оперативная подача зерновозов по Алтайскому краю, Новосибирской области и в порты. Работаем с элеваторами и КФХ по договору.',
+            seller: { id: 's13', name: 'ТК «АлтайЗерноТранс»', rating: 4.9, reviews: 51, phone: '+7 (961) 980-44-55', telegram: '@altai_zernotrans', pro: true },
+            image: this.makeBannerSVG('logistics', 'Зерновозы до 30 т', '12 сцепок')
+          },
+          {
+            id: 'ad_114',
+            category: 'jobs',
+            title: 'Механизатор-тракторист на импортную технику (вахта/пост.)',
+            price: 165000,
+            unit: '₽/мес',
+            region: 'Липецкая область',
+            date: 'Вчера, 16:15',
+            createdAt: Date.now() - 3600 * 1000 * 19,
+            vip: false,
+            verified: true,
+            pro: true,
+            specs: 'Жилье и питание бесплатно • Официальное трудоустройство • Премии',
+            description: 'В стабильное хозяйство (12 000 га) требуется механизатор с опытом работы на тракторах John Deere / CLAAS и навигации. Белая зарплата без задержек.',
+            seller: { id: 's14', name: 'ООО «АгроЛипецк»', rating: 4.8, reviews: 27, phone: '+7 (905) 688-30-10', telegram: '@hr_agrolipetsk', pro: true },
+            image: this.makeBannerSVG('jobs', 'Механизатор-тракторист', '165 000 ₽')
+          },
+          {
+            id: 'ad_115',
+            category: 'grain',
+            title: 'Кукуруза фуражная сухая (влажность 13.5%)',
+            price: 14200,
+            unit: '₽/т',
+            region: 'Краснодарский край',
+            date: '3 дня назад',
+            createdAt: Date.now() - 3600 * 1000 * 72,
+            vip: false,
+            verified: true,
+            pro: false,
+            specs: 'Объем: 450 тонн • Без микотоксинов • Самовывоз / Доставка',
+            description: 'Качественная кукуруза для комбикормовых заводов и животноводческих комплексов. Возможна оплата по факту погрузки.',
+            seller: { id: 's15', name: 'КФХ «Заря Кубани»', rating: 4.6, reviews: 9, phone: '+7 (918) 209-14-60', telegram: '@zarya_kubani', pro: false },
+            image: this.makeBannerSVG('grain', 'Кукуруза фуражная', '450 т')
+          },
+          {
+            id: 'ad_116',
+            category: 'parts',
+            title: 'Гидрораспределитель и насос НШ-50 для МТЗ-82 / 1221',
+            price: 28900,
+            unit: '₽',
+            region: 'Самарская область',
+            date: '2 дня назад',
+            createdAt: Date.now() - 3600 * 1000 * 50,
+            vip: false,
+            verified: false,
+            pro: false,
+            specs: 'Новые, заводская упаковка • Доставка по всей РФ',
+            description: 'Оригинальная гидравлика для тракторов Беларус. Проверка на стенде перед отправкой. Скидка при заказе от 3 комплектов.',
+            seller: { id: 's16', name: 'ТракторДеталь Самара', rating: 4.7, reviews: 16, phone: '+7 (927) 712-33-40', telegram: '@traktordetal_smr', pro: false },
+            image: this.makeBannerSVG('parts', 'Гидравлика МТЗ', 'Заводская')
+          }
+        ];
+      },
+
+      // Котировки Аграрной биржи зерна (цена без НДС, ₽/т)
+      EXCHANGE_HUBS: [
+        'Новороссийск CPT',
+        'Ростов-на-Дону',
+        'Краснодар',
+        'Воронеж',
+        'Поволжье',
+        'Алтай'
+      ],
+
+      EXCHANGE_QUOTES: {
+        'Новороссийск CPT': [
+          { crop: 'Пшеница 3 кл. (13.5%)', price: 17400, change: +2.4 },
+          { crop: 'Пшеница 4 кл. (12.5%)', price: 16600, change: +1.8 },
+          { crop: 'Ячмень фуражный', price: 14100, change: +0.7 },
+          { crop: 'Кукуруза', price: 15200, change: -0.5 },
+          { crop: 'Подсолнечник', price: 41200, change: +3.1 },
+          { crop: 'Соя', price: 44800, change: +1.2 },
+          { crop: 'Рапс', price: 46500, change: +2.9 }
+        ],
+        'Ростов-на-Дону': [
+          { crop: 'Пшеница 3 кл. (13.5%)', price: 16200, change: +2.1 },
+          { crop: 'Пшеница 4 кл. (12.5%)', price: 15450, change: +1.5 },
+          { crop: 'Ячмень фуражный', price: 13200, change: +0.4 },
+          { crop: 'Кукуруза', price: 14300, change: -0.3 },
+          { crop: 'Подсолнечник', price: 39800, change: +2.8 },
+          { crop: 'Соя', price: 43200, change: +0.9 },
+          { crop: 'Рапс', price: 44900, change: +2.2 }
+        ],
+        'Краснодар': [
+          { crop: 'Пшеница 3 кл. (13.5%)', price: 16000, change: +1.9 },
+          { crop: 'Пшеница 4 кл. (12.5%)', price: 15200, change: +1.4 },
+          { crop: 'Ячмень фуражный', price: 13000, change: +0.6 },
+          { crop: 'Кукуруза', price: 14100, change: -0.2 },
+          { crop: 'Подсолнечник', price: 40100, change: +3.0 },
+          { crop: 'Соя', price: 43900, change: +1.1 },
+          { crop: 'Рапс', price: 45200, change: +2.5 }
+        ],
+        'Воронеж': [
+          { crop: 'Пшеница 3 кл. (13.5%)', price: 14900, change: +1.3 },
+          { crop: 'Пшеница 4 кл. (12.5%)', price: 14100, change: +1.1 },
+          { crop: 'Ячмень фуражный', price: 12100, change: -0.4 },
+          { crop: 'Кукуруза', price: 13400, change: +0.5 },
+          { crop: 'Подсолнечник', price: 38900, change: +2.6 },
+          { crop: 'Соя', price: 42500, change: +1.5 },
+          { crop: 'Рапс', price: 43800, change: +1.9 }
+        ],
+        'Поволжье': [
+          { crop: 'Пшеница 3 кл. (13.5%)', price: 14300, change: +1.0 },
+          { crop: 'Пшеница 4 кл. (12.5%)', price: 13500, change: +0.8 },
+          { crop: 'Ячмень фуражный', price: 11600, change: -0.6 },
+          { crop: 'Кукуруза', price: 12900, change: +0.2 },
+          { crop: 'Подсолнечник', price: 38200, change: +2.2 },
+          { crop: 'Соя', price: 41600, change: +0.8 },
+          { crop: 'Рапс', price: 42700, change: +1.6 }
+        ],
+        'Алтай': [
+          { crop: 'Пшеница 3 кл. (13.5%)', price: 13800, change: +1.7 },
+          { crop: 'Пшеница 4 кл. (12.5%)', price: 12900, change: +1.2 },
+          { crop: 'Ячмень фуражный', price: 11200, change: +0.3 },
+          { crop: 'Кукуруза', price: 12600, change: 0.0 },
+          { crop: 'Подсолнечник', price: 37100, change: +1.9 },
+          { crop: 'Соя', price: 40800, change: +1.4 },
+          { crop: 'Рапс', price: 43100, change: +2.7 }
+        ]
+      }
+    };
+
+    /**
+     * =========================================================================
+     * 4. StorageService — Абстракция данных (localStorage -> готова к REST API)
+     * =========================================================================
+     */
+    const StorageService = {
+      KEYS: {
+        LISTINGS: 'agro_market_v1_listings',
+        FAVORITES: 'agro_market_v1_favorites',
+        CHATS: 'agro_market_v1_chats',
+        PROFILE: 'agro_market_v1_profile',
+        REPORTS: 'agro_market_v1_reports',
+        NOTIFS: 'agro_market_v1_notifs'
+      },
+
+      init() {
+        if (!localStorage.getItem(this.KEYS.LISTINGS)) {
+          this.save(this.KEYS.LISTINGS, SeedData.getInitialListings());
+        }
+        if (!localStorage.getItem(this.KEYS.FAVORITES)) {
+          this.save(this.KEYS.FAVORITES, ['ad_101', 'ad_102']);
+        }
+        if (!localStorage.getItem(this.KEYS.PROFILE)) {
+          const tgUser = TelegramService.getUser();
+          this.save(this.KEYS.PROFILE, {
+            id: tgUser.id,
+            name: tgUser.name,
+            username: tgUser.username,
+            company: 'КФХ «Золотая Нива»',
+            region: 'Краснодарский край',
+            role: 'Фермер / КФХ',
+            phone: '+7 (918) 000-00-00',
+            isPro: false
+          });
+        }
+        if (!localStorage.getItem(this.KEYS.CHATS)) {
+          this.save(this.KEYS.CHATS, [
+            {
+              id: 'chat_s2',
+              sellerId: 's2',
+              sellerName: 'КФХ «Донской Колос»',
+              listingId: 'ad_102',
+              listingTitle: 'Пшеница озимая 3 класс (клейковина 25%)',
+              unread: 1,
+              messages: [
+                { from: 'seller', text: 'Здравствуйте! Пшеница 3 класса в наличии, можем отправить протокол испытаний.', time: '09:45' }
+              ]
+            }
+          ]);
+        }
+        if (!localStorage.getItem(this.KEYS.NOTIFS)) {
+          this.save(this.KEYS.NOTIFS, [
+            { id: 'n1', title: 'Рост цен на пшеницу', text: 'Новороссийск CPT: Пшеница 3 кл. +2.4% за неделю (17 400 ₽/т).', time: 'Сегодня, 10:00', read: false },
+            { id: 'n2', title: 'Добро пожаловать в AGRO MARKET!', text: 'Размещайте объявления бесплатно и находите проверенных партнеров по всей России.', time: 'Вчера', read: false }
+          ]);
+        }
+      },
+
+      load(key, fallback = []) {
+        try {
+          const raw = localStorage.getItem(key);
+          return raw ? JSON.parse(raw) : fallback;
+        } catch (e) {
+          return fallback;
+        }
+      },
+
+      save(key, value) {
+        try {
+          localStorage.setItem(key, JSON.stringify(value));
+          return true;
+        } catch (e) {
+          UIController.toast('Хранилище переполнено. Попробуйте загрузить фото меньшего размера.', 'error');
+          return false;
+        }
+      },
+
+      getListings() { return this.load(this.KEYS.LISTINGS, []); },
+      addListing(ad) {
+        const list = this.getListings();
+        list.unshift(ad);
+        return this.save(this.KEYS.LISTINGS, list);
+      },
+      updateListing(id, patch) {
+        const list = this.getListings().map(item => item.id === id ? { ...item, ...patch } : item);
+        return this.save(this.KEYS.LISTINGS, list);
+      },
+      deleteListing(id) {
+        const list = this.getListings().filter(item => item.id !== id);
+        return this.save(this.KEYS.LISTINGS, list);
+      },
+
+      getFavorites() { return this.load(this.KEYS.FAVORITES, []); },
+      toggleFavorite(adId) {
+        let favs = this.getFavorites();
+        const exists = favs.includes(adId);
+        favs = exists ? favs.filter(id => id !== adId) : [adId, ...favs];
+        this.save(this.KEYS.FAVORITES, favs);
+        return !exists;
+      },
+
+      getProfile() { return this.load(this.KEYS.PROFILE, {}); },
+      saveProfile(profile) { return this.save(this.KEYS.PROFILE, profile); },
+
+      getChats() { return this.load(this.KEYS.CHATS, []); },
+      saveChats(chats) { return this.save(this.KEYS.CHATS, chats); },
+
+      getNotifications() { return this.load(this.KEYS.NOTIFS, []); },
+      markAllNotificationsRead() {
+        const list = this.getNotifications().map(n => ({ ...n, read: true }));
+        this.save(this.KEYS.NOTIFS, list);
+      },
+
+      addReport(report) {
+        const reports = this.load(this.KEYS.REPORTS, []);
+        reports.unshift({ ...report, id: 'rep_' + Date.now(), createdAt: new Date().toISOString() });
+        this.save(this.KEYS.REPORTS, reports);
+      }
+    };
+
+    /**
+     * =========================================================================
+     * 5. UIController — Роутер, состояние, рендер экранов и модалок
+     * =========================================================================
+     */
+    const UIController = {
+      state: {
+        tab: 'home',
+        selectedRegion: 'Вся Россия',
+        selectedCategory: 'all',
+        searchQuery: '',
+        filters: {
+          priceMin: '',
+          priceMax: '',
+          onlyVip: false,
+          onlyVerified: false,
+          sort: 'vip' // vip | cheap | expensive | new
+        },
+        exchange: {
+          hub: 'Новороссийск CPT',
+          withVat: false,
+          calcCrop: 'Пшеница 3 кл. (13.5%)',
+          calcTons: 100
+        },
+        profileSubtab: 'my_ads', // my_ads | chats | pro
+        createPreselectCategory: null,
+        uploadedPhotoDataUrl: null,
+        activeChatId: null
+      },
+
+      init() {
+        TelegramService.init();
+        StorageService.init();
+        this.updateBadges();
+        this.render();
+      },
+
+      // Форматирование цены
+      formatPrice(num) {
+        return Number(num || 0).toLocaleString('ru-RU');
+      },
+
+      // Безопасное экранирование HTML
+      esc(str) {
+        return String(str || '')
+          .replace(/&/g, '&amp;')
+          .replace(/</g, '&lt;')
+          .replace(/>/g, '&gt;')
+          .replace(/"/g, '&quot;');
+      },
+
+      // Тост-уведомление (вместо alert)
+      toast(message, type = 'success') {
+        const container = document.getElementById('toast-container');
+        const el = document.createElement('div');
+        const colors = {
+          success: 'bg-agro-dark text-white border-agro-gold/40',
+          info: 'bg-white text-agro-dark border-agro-border',
+          error: 'bg-red-700 text-white border-red-400'
+        };
+        el.className = `pointer-events-auto px-4 py-3 rounded-2xl border shadow-xl text-xs font-semibold flex items-center gap-2 animate-fade-in ${colors[type] || colors.success}`;
+        el.innerHTML = `<span>${this.esc(message)}</span>`;
+        container.appendChild(el);
+        setTimeout(() => {
+          el.style.opacity = '0';
+          el.style.transition = 'opacity 0.25s';
+          setTimeout(() => el.remove(), 260);
+        }, 2600);
+      },
+
+      // Копирование в буфер через execCommand (безопасно для iFrame/WebApp)
+      copyText(text, label = 'Скопировано') {
+        try {
+          const ta = document.createElement('textarea');
+          ta.value = text;
+          ta.style.position = 'fixed';
+          ta.style.opacity = '0';
+          document.body.appendChild(ta);
+          ta.select();
+          document.execCommand('copy');
+          document.body.removeChild(ta);
+          TelegramService.haptic('light');
+          this.toast(`${label}: ${text}`);
+        } catch (e) {
+          this.toast(text, 'info');
+        }
+      },
+
+      navigate(tab, opts = {}) {
+        TelegramService.haptic('light');
+        this.state.tab = tab;
+        if (opts.category) this.state.createPreselectCategory = opts.category;
+        if (opts.subtab) this.state.profileSubtab = opts.subtab;
+        window.scrollTo({ top: 0, behavior: 'smooth' });
+        this.render();
+      },
+
+      updateBadges() {
+        // Region label
+        const regEl = document.getElementById('header-region-label');
+        if (regEl) regEl.textContent = this.state.selectedRegion;
+
+        // Favorites count
+        const favCount = StorageService.getFavorites().length;
+        const favBadge = document.getElementById('fav-badge');
+        if (favBadge) {
+          favBadge.textContent = favCount;
+          favBadge.classList.toggle('hidden', favCount === 0);
+        }
+
+        // Unread chats count
+        const unreadChats = StorageService.getChats().reduce((acc, c) => acc + (c.unread || 0), 0);
+        const chatBadge = document.getElementById('chat-badge');
+        if (chatBadge) {
+          chatBadge.textContent = unreadChats;
+          chatBadge.classList.toggle('hidden', unreadChats === 0);
+        }
+
+        // Unread notifications
+        const unreadNotifs = StorageService.getNotifications().filter(n => !n.read).length;
+        const notifBadge = document.getElementById('notif-badge');
+        if (notifBadge) {
+          notifBadge.textContent = unreadNotifs;
+          notifBadge.classList.toggle('hidden', unreadNotifs === 0);
+        }
+
+        // Active bottom nav highlight
+        document.querySelectorAll('.nav-btn').forEach(btn => {
+          const isActive = btn.getAttribute('data-nav') === this.state.tab;
+          btn.classList.toggle('text-agro-dark', isActive);
+          btn.classList.toggle('bg-agro-beige', isActive);
+          btn.classList.toggle('text-agro-muted', !isActive);
+        });
+      },
+
+      render() {
+        this.updateBadges();
+        const root = document.getElementById('main-content');
+        switch (this.state.tab) {
+          case 'home':
+            root.innerHTML = this.renderHome();
+            break;
+          case 'exchange':
+            root.innerHTML = this.renderExchange();
+            break;
+          case 'create':
+            root.innerHTML = this.renderCreate();
+            break;
+          case 'favorites':
+            root.innerHTML = this.renderFavorites();
+            break;
+          case 'profile':
+            root.innerHTML = this.renderProfile();
+            break;
+        }
+      },
+
+      /**
+       * -----------------------------------------------------------------------
+       * ЭКРАН 1: ГЛАВНАЯ (КАТАЛОГ)
+       * -----------------------------------------------------------------------
+       */
+      getFilteredListings() {
+        const all = StorageService.getListings();
+        const q = this.state.searchQuery.trim().toLowerCase();
+        const f = this.state.filters;
+
+        let filtered = all.filter(ad => {
+          if (this.state.selectedRegion !== 'Вся Россия' && ad.region !== this.state.selectedRegion) return false;
+          if (this.state.selectedCategory !== 'all' && ad.category !== this.state.selectedCategory) return false;
+          if (f.onlyVip && !ad.vip) return false;
+          if (f.onlyVerified && !ad.verified) return false;
+          if (f.priceMin !== '' && Number(ad.price) < Number(f.priceMin)) return false;
+          if (f.priceMax !== '' && Number(ad.price) > Number(f.priceMax)) return false;
+          if (q) {
+            const hay = `${ad.title} ${ad.description} ${ad.region} ${ad.seller?.name || ''}`.toLowerCase();
+            if (!hay.includes(q)) return false;
+          }
+          return true;
+        });
+
+        filtered.sort((a, b) => {
+          if (f.sort === 'cheap') return a.price - b.price;
+          if (f.sort === 'expensive') return b.price - a.price;
+          if (f.sort === 'new') return (b.createdAt || 0) - (a.createdAt || 0);
+          // default: vip first, then newest
+          if (a.vip !== b.vip) return a.vip ? -1 : 1;
+          return (b.createdAt || 0) - (a.createdAt || 0);
+        });
+
+        return filtered;
+      },
+
+      renderHome() {
+        const allListings = StorageService.getListings();
+        const listings = this.getFilteredListings();
+        const favs = StorageService.getFavorites();
+        const activeFilterCount = [
+          this.state.filters.priceMin,
+          this.state.filters.priceMax,
+          this.state.filters.onlyVip,
+          this.state.filters.onlyVerified,
+          this.state.filters.sort !== 'vip'
+        ].filter(Boolean).length;
+
+        const categoriesHtml = `
+          <button onclick="UIController.selectCategory('all')" class="shrink-0 flex flex-col items-center justify-center w-[76px] py-2.5 px-1.5 rounded-2xl border transition active:scale-95 ${this.state.selectedCategory === 'all' ? 'agro-gradient text-white border-agro-dark shadow-md' : 'bg-white text-agro-text border-agro-border'}">
+            <div class="w-8 h-8 rounded-xl flex items-center justify-center mb-1 ${this.state.selectedCategory === 'all' ? 'bg-white/15 text-agro-goldLight' : 'bg-agro-beige text-agro-dark'}">
+              <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="7" height="7"/><rect x="14" y="3" width="7" height="7"/><rect x="14" y="14" width="7" height="7"/><rect x="3" y="14" width="7" height="7"/></svg>
+            </div>
+            <span class="text-[11px] font-semibold leading-tight">Все</span>
+            <span class="text-[9px] opacity-70 mt-0.5">${allListings.length}</span>
+          </button>
+          ${AppConfig.CATEGORIES.map(cat => {
+            const count = allListings.filter(a => a.category === cat.id).length;
+            const active = this.state.selectedCategory === cat.id;
+            return `
+              <button onclick="UIController.selectCategory('${cat.id}')" class="shrink-0 flex flex-col items-center justify-center w-[82px] py-2.5 px-1.5 rounded-2xl border transition active:scale-95 ${active ? 'agro-gradient text-white border-agro-dark shadow-md' : 'bg-white text-agro-text border-agro-border'}">
+                <div class="w-8 h-8 rounded-xl flex items-center justify-center mb-1 ${active ? 'bg-white/15 text-agro-goldLight' : 'bg-agro-beige text-agro-green'}">
+                  <div class="w-5 h-5">${cat.icon}</div>
+                </div>
+                <span class="text-[11px] font-semibold leading-tight truncate w-full text-center">${cat.short}</span>
+                <span class="text-[9px] opacity-70 mt-0.5">${count}</span>
+              </button>
+            `;
+          }).join('')}
+        `;
+
+        return `
+          <!-- Search & Filter Bar -->
+          <div class="flex items-center gap-2 mb-3.5">
+            <div class="relative flex-1">
+              <svg class="w-4 h-4 text-agro-muted absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2">
+                <circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/>
+              </svg>
+              <input
+                type="search"
+                value="${this.esc(this.state.searchQuery)}"
+                oninput="UIController.onSearchInput(this.value)"
+                placeholder="Трактор, пшеница, агроном..."
+                class="w-full h-11 pl-10 pr-3 rounded-2xl bg-white border border-agro-border text-sm text-agro-text placeholder:text-agro-muted focus:outline-none focus:border-agro-gold shadow-sm"
+              />
+            </div>
+            <button onclick="UIController.openFiltersModal()" class="relative h-11 px-3.5 rounded-2xl bg-white border border-agro-border text-agro-dark flex items-center justify-center gap-1.5 shadow-sm active:scale-95 transition">
+              <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                <line x1="4" y1="21" x2="4" y2="14"/><line x1="4" y1="10" x2="4" y2="3"/><line x1="12" y1="21" x2="12" y2="12"/><line x1="12" y1="8" x2="12" y2="3"/><line x1="20" y1="21" x2="20" y2="16"/><line x1="20" y1="12" x2="20" y2="3"/><line x1="1" y1="14" x2="7" y2="14"/><line x1="9" y1="8" x2="15" y2="8"/><line x1="17" y1="16" x2="23" y2="16"/>
+              </svg>
+              ${activeFilterCount > 0 ? `<span class="w-5 h-5 rounded-full bg-agro-gold text-agro-dark text-[10px] font-bold flex items-center justify-center">${activeFilterCount}</span>` : ''}
+            </button>
+          </div>
+
+          <!-- Categories Horizontal Strip (All 10) -->
+          <div class="flex gap-2 overflow-x-auto no-scrollbar pb-2 -mx-3.5 px-3.5 mb-3">
+            ${categoriesHtml}
+          </div>
+
+          <!-- Grain Exchange Promo Banner -->
+          <button onclick="UIController.navigate('exchange')" class="w-full mb-4 p-3.5 rounded-2xl agro-gradient text-white flex items-center justify-between gap-3 shadow-md active:scale-[0.99] transition text-left">
+            <div>
+              <div class="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full bg-agro-gold/20 text-agro-goldLight text-[10px] font-bold uppercase tracking-wider mb-1">
+                <span class="w-1.5 h-1.5 rounded-full bg-agro-goldLight animate-pulse"></span>
+                Аграрная биржа зерна
+              </div>
+              <div class="font-bold text-sm leading-snug">Пшеница 3 кл.: 17 400 ₽/т <span class="text-emerald-400 text-xs">+2.4%</span></div>
+              <div class="text-[11px] text-white/75 mt-0.5">Котировки по 6 хабам РФ и калькулятор партии →</div>
+            </div>
+            <div class="w-11 h-11 rounded-xl gold-gradient text-agro-dark flex items-center justify-center shrink-0 shadow">
+              <svg class="w-6 h-6" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2">
+                <polyline points="22 7 13.5 15.5 8.5 10.5 2 17"/><polyline points="16 7 22 7 22 13"/>
+              </svg>
+            </div>
+          </button>
+
+          <!-- Results Header -->
+          <div class="flex items-center justify-between mb-2.5">
+            <h2 class="font-bold text-sm text-agro-dark">
+              ${this.state.selectedCategory === 'all' ? 'Актуальные предложения' : AppConfig.CATEGORIES.find(c => c.id === this.state.selectedCategory)?.name}
+              <span class="text-agro-muted font-medium ml-1">(${listings.length})</span>
+            </h2>
+            ${(this.state.selectedCategory !== 'all' || this.state.selectedRegion !== 'Вся Россия' || this.state.searchQuery || activeFilterCount > 0)
+              ? `<button onclick="UIController.resetFilters()" class="text-xs font-semibold text-agro-gold">Сбросить</button>`
+              : ''}
+          </div>
+
+          <!-- Listings Grid (2 columns on mobile) -->
+          ${listings.length === 0 ? `
+            <div class="bg-white rounded-2xl p-8 text-center border border-agro-border">
+              <div class="w-12 h-12 rounded-2xl bg-agro-beige text-agro-muted mx-auto flex items-center justify-center mb-3">
+                <svg class="w-6 h-6" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+              </div>
+              <div class="font-bold text-sm mb-1">Объявления не найдены</div>
+              <div class="text-xs text-agro-muted mb-4">Попробуйте изменить регион, категорию или параметры поиска.</div>
+              <button onclick="UIController.resetFilters()" class="px-4 py-2.5 rounded-xl agro-gradient text-white text-xs font-semibold">Показать все предложения</button>
+            </div>
+          ` : `
+            <div class="grid grid-cols-2 sm:grid-cols-3 gap-2.5">
+              ${listings.map(ad => this.renderListingCard(ad, favs.includes(ad.id))).join('')}
+            </div>
+          `}
+        `;
+      },
+
+      renderListingCard(ad, isFav) {
+        return `
+          <div onclick="UIController.openListingModal('${ad.id}')" class="bg-white rounded-2xl overflow-hidden border ${ad.vip ? 'border-agro-gold shadow-md' : 'border-agro-border shadow-sm'} flex flex-col cursor-pointer active:scale-[0.98] transition">
+            <!-- Image Area -->
+            <div class="relative aspect-[4/3] bg-agro-dark overflow-hidden">
+              <img src="${ad.image}" alt="${this.esc(ad.title)}" class="w-full h-full object-cover" loading="lazy" />
+              <!-- Badges -->
+              <div class="absolute top-2 left-2 flex flex-wrap gap-1">
+                ${ad.vip ? `<span class="px-1.5 py-0.5 rounded-md gold-gradient text-agro-dark text-[9px] font-extrabold uppercase shadow">VIP</span>` : ''}
+                ${ad.pro ? `<span class="px-1.5 py-0.5 rounded-md bg-agro-dark/90 text-agro-goldLight text-[9px] font-bold">PRO</span>` : ''}
+              </div>
+              <!-- Favorite Heart -->
+              <button onclick="event.stopPropagation(); UIController.toggleFav('${ad.id}')" aria-label="В избранное" class="absolute top-2 right-2 w-8 h-8 rounded-full bg-white/90 backdrop-blur-sm flex items-center justify-center shadow active:scale-90 transition">
+                <svg class="w-4 h-4 ${isFav ? 'text-red-500 fill-red-500' : 'text-agro-dark'}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2">
+                  <path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z"/>
+                </svg>
+              </button>
+              ${ad.verified ? `
+                <div class="absolute bottom-1.5 left-2 px-1.5 py-0.5 rounded-md bg-emerald-900/85 text-emerald-200 text-[9px] font-semibold flex items-center gap-0.5">
+                  <svg class="w-2.5 h-2.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><polyline points="20 6 9 17 4 12"/></svg>
+                  Проверено
+                </div>
+              ` : ''}
+            </div>
+
+            <!-- Card Body -->
+            <div class="p-2.5 flex-1 flex flex-col justify-between">
+              <div>
+                <div class="font-extrabold text-[14px] text-agro-dark leading-tight">
+                  ${this.formatPrice(ad.price)} <span class="text-xs font-bold text-agro-green">${this.esc(ad.unit)}</span>
+                </div>
+                <div class="text-xs font-medium text-agro-text line-clamp-2 mt-1 leading-snug">
+                  ${this.esc(ad.title)}
+                </div>
+              </div>
+              <div class="mt-2 pt-1.5 border-t border-agro-beige text-[10px] text-agro-muted flex flex-col gap-0.5">
+                <span class="truncate">${this.esc(ad.region)}</span>
+                <span class="opacity-80">${this.esc(ad.date)}</span>
+              </div>
+            </div>
+          </div>
+        `;
+      },
+
+      onSearchInput(val) {
+        this.state.searchQuery = val;
+        // Re-render only listings area smoothly by full render while keeping focus
+        const active = document.activeElement;
+        const pos = active ? active.selectionStart : val.length;
+        this.render();
+        const input = document.querySelector('input[type="search"]');
+        if (input) {
+          input.focus();
+          input.setSelectionRange(pos, pos);
+        }
+      },
+
+      selectCategory(catId) {
+        TelegramService.haptic('light');
+        this.state.selectedCategory = catId;
+        this.render();
+      },
+
+      resetFilters() {
+        this.state.selectedRegion = 'Вся Россия';
+        this.state.selectedCategory = 'all';
+        this.state.searchQuery = '';
+        this.state.filters = { priceMin: '', priceMax: '', onlyVip: false, onlyVerified: false, sort: 'vip' };
+        this.render();
+      },
+
+      toggleFav(adId) {
+        const added = StorageService.toggleFavorite(adId);
+        TelegramService.haptic(added ? 'success' : 'light');
+        this.toast(added ? 'Добавлено в избранное' : 'Удалено из избранного', 'info');
+        this.render();
+      },
+
+      /**
+       * -----------------------------------------------------------------------
+       * ЭКРАН 2: АГРАРНАЯ БИРЖА ЗЕРНА И КАЛЬКУЛЯТОР
+       * -----------------------------------------------------------------------
+       */
+      renderExchange() {
+        const { hub, withVat, calcCrop, calcTons } = this.state.exchange;
+        const quotes = SeedData.EXCHANGE_QUOTES[hub] || [];
+        const vatMult = withVat ? 1.10 : 1.0;
+
+        const selectedQuote = quotes.find(q => q.crop === calcCrop) || quotes[0];
+        const unitPrice = Math.round((selectedQuote?.price || 0) * vatMult);
+        const totalCost = unitPrice * (Number(calcTons) || 0);
+
+        return `
+          <div class="mb-3.5">
+            <div class="flex items-center justify-between mb-2">
+              <div>
+                <h1 class="text-lg font-extrabold text-agro-dark">Аграрная биржа зерна</h1>
+                <p class="text-xs text-agro-muted">Актуальные индикативы по основным хабам РФ</p>
+              </div>
+              <button onclick="UIController.toggleVat()" class="px-3 py-2 rounded-xl text-xs font-bold border transition ${withVat ? 'agro-gradient text-white border-agro-dark' : 'bg-white text-agro-dark border-agro-border'}">
+                ${withVat ? 'С НДС 10%' : 'Без НДС'}
+              </button>
+            </div>
+
+            <!-- Hubs Selector -->
+            <div class="flex gap-2 overflow-x-auto no-scrollbar py-1.5 -mx-3.5 px-3.5">
+              ${SeedData.EXCHANGE_HUBS.map(h => `
+                <button onclick="UIController.selectExchangeHub('${h}')" class="shrink-0 px-3.5 py-2 rounded-xl text-xs font-semibold border transition ${h === hub ? 'gold-gradient text-agro-dark border-agro-gold shadow-sm' : 'bg-white text-agro-text border-agro-border'}">
+                  ${h}
+                </button>
+              `).join('')}
+            </div>
+          </div>
+
+          <!-- Quotes List -->
+          <div class="bg-white rounded-2xl border border-agro-border shadow-sm overflow-hidden mb-4">
+            <div class="px-4 py-2.5 bg-agro-dark text-white text-[11px] font-semibold flex justify-between">
+              <span>Культура (${hub})</span>
+              <span>Цена ${withVat ? 'с НДС' : 'без НДС'} / Неделя</span>
+            </div>
+            <div class="divide-y divide-agro-beige">
+              ${quotes.map(q => {
+                const p = Math.round(q.price * vatMult);
+                const isUp = q.change > 0;
+                const isDown = q.change < 0;
+                return `
+                  <div class="px-4 py-3 flex items-center justify-between gap-2">
+                    <div class="font-semibold text-xs text-agro-dark">${q.crop}</div>
+                    <div class="flex items-center gap-2.5 shrink-0">
+                      <span class="font-extrabold text-sm text-agro-dark">${this.formatPrice(p)} ₽/т</span>
+                      <span class="min-w-[48px] text-center px-1.5 py-0.5 rounded-lg text-[10px] font-bold ${isUp ? 'bg-emerald-100 text-emerald-800' : isDown ? 'bg-red-100 text-red-700' : 'bg-gray-100 text-gray-600'}">
+                        ${isUp ? '+' : ''}${q.change}%
+                      </span>
+                    </div>
+                  </div>
+                `;
+              }).join('')}
+            </div>
+            <div class="p-3 bg-agro-beige/60 border-t border-agro-border">
+              <button onclick="UIController.navigate('create', { category: 'grain' })" class="w-full py-3 rounded-xl gold-gradient text-agro-dark font-bold text-xs shadow active:scale-[0.99] transition">
+                + Разместить лот на продажу зерна
+              </button>
+            </div>
+          </div>
+
+          <!-- Batch Calculator -->
+          <div class="bg-white rounded-2xl border border-agro-border p-4 shadow-sm">
+            <div class="flex items-center gap-2 mb-3">
+              <div class="w-8 h-8 rounded-xl agro-gradient text-agro-goldLight flex items-center justify-center">
+                <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="4" y="2" width="16" height="20" rx="2"/><line x1="8" y1="6" x2="16" y2="6"/><line x1="8" y1="10" x2="8" y2="10.01"/><line x1="12" y1="10" x2="12" y2="10.01"/><line x1="16" y1="10" x2="16" y2="10.01"/><line x1="8" y1="14" x2="8" y2="14.01"/><line x1="12" y1="14" x2="12" y2="14.01"/><line x1="16" y1="14" x2="16" y2="14.01"/></svg>
+              </div>
+              <div>
+                <h3 class="font-bold text-sm text-agro-dark">Калькулятор стоимости партии</h3>
+                <p class="text-[11px] text-agro-muted">Мгновенный расчет по котировке хаба ${hub}</p>
+              </div>
+            </div>
+
+            <div class="space-y-3">
+              <div>
+                <label class="block text-[11px] font-semibold text-agro-muted mb-1">Культура</label>
+                <select onchange="UIController.updateCalc('crop', this.value)" class="w-full h-11 px-3 rounded-xl bg-agro-beige border border-agro-border text-xs font-semibold text-agro-dark">
+                  ${quotes.map(q => `<option value="${this.esc(q.crop)}" ${q.crop === calcCrop ? 'selected' : ''}>${q.crop}</option>`).join('')}
+                </select>
+              </div>
+              <div>
+                <label class="block text-[11px] font-semibold text-agro-muted mb-1">Объем партии (тонн)</label>
+                <input type="number" min="1" value="${calcTons}" oninput="UIController.updateCalc('tons', this.value)" class="w-full h-11 px-3 rounded-xl bg-agro-beige border border-agro-border text-sm font-bold text-agro-dark" />
+              </div>
+              <div class="p-3.5 rounded-xl agro-gradient text-white flex items-center justify-between">
+                <div>
+                  <div class="text-[11px] text-white/70">Ориентировочная сумма</div>
+                  <div class="text-lg font-extrabold text-agro-goldLight">${this.formatPrice(totalCost)} ₽</div>
+                </div>
+                <div class="text-right text-[11px] text-white/80">
+                  <div>${this.formatPrice(unitPrice)} ₽/т</div>
+                  <div>${withVat ? 'с НДС 10%' : 'без НДС'}</div>
+                </div>
+              </div>
+            </div>
+          </div>
+        `;
+      },
+
+      selectExchangeHub(hub) {
+        TelegramService.haptic('light');
+        this.state.exchange.hub = hub;
+        this.render();
+      },
+
+      toggleVat() {
+        TelegramService.haptic('light');
+        this.state.exchange.withVat = !this.state.exchange.withVat;
+        this.render();
+      },
+
+      updateCalc(field, val) {
+        if (field === 'crop') this.state.exchange.calcCrop = val;
+        if (field === 'tons') this.state.exchange.calcTons = Math.max(0, Number(val) || 0);
+        this.render();
+      },
+
+      /**
+       * -----------------------------------------------------------------------
+       * ЭКРАН 3: ПОДАТЬ ОБЪЯВЛЕНИЕ (С ЗАГРУЗКОЙ И СЖАТИЕМ ФОТО)
+       * -----------------------------------------------------------------------
+       */
+      renderCreate() {
+        const profile = StorageService.getProfile();
+        const preCat = this.state.createPreselectCategory || 'machinery';
+
+        return `
+          <div class="mb-3">
+            <h1 class="text-lg font-extrabold text-agro-dark">Новое объявление</h1>
+            <p class="text-xs text-agro-muted">Мгновенная публикация в каталоге AGRO MARKET</p>
+          </div>
+
+          <form id="create-ad-form" onsubmit="UIController.submitListing(event)" class="bg-white rounded-2xl border border-agro-border p-4 shadow-sm space-y-3.5">
+            <!-- Category -->
+            <div>
+              <label class="block text-xs font-bold text-agro-dark mb-1">Категория *</label>
+              <select name="category" required class="w-full h-11 px-3 rounded-xl bg-agro-beige border border-agro-border text-sm font-medium">
+                ${AppConfig.CATEGORIES.map(c => `<option value="${c.id}" ${c.id === preCat ? 'selected' : ''}>${c.name}</option>`).join('')}
+              </select>
+            </div>
+
+            <!-- Title -->
+            <div>
+              <label class="block text-xs font-bold text-agro-dark mb-1">Название объявления *</label>
+              <input name="title" type="text" required minlength="4" placeholder="Например: Трактор МТЗ-82.1, 2022 г." class="w-full h-11 px-3.5 rounded-xl bg-agro-beige border border-agro-border text-sm" />
+            </div>
+
+            <!-- Price & Unit -->
+            <div class="grid grid-cols-5 gap-2">
+              <div class="col-span-3">
+                <label class="block text-xs font-bold text-agro-dark mb-1">Цена *</label>
+                <input name="price" type="number" required min="1" placeholder="1500000" class="w-full h-11 px-3.5 rounded-xl bg-agro-beige border border-agro-border text-sm font-bold" />
+              </div>
+              <div class="col-span-2">
+                <label class="block text-xs font-bold text-agro-dark mb-1">Единица</label>
+                <select name="unit" class="w-full h-11 px-2.5 rounded-xl bg-agro-beige border border-agro-border text-sm font-semibold">
+                  ${AppConfig.UNITS.map(u => `<option value="${u}">${u}</option>`).join('')}
+                </select>
+              </div>
+            </div>
+
+            <!-- Region -->
+            <div>
+              <label class="block text-xs font-bold text-agro-dark mb-1">Регион *</label>
+              <select name="region" required class="w-full h-11 px-3 rounded-xl bg-agro-beige border border-agro-border text-sm">
+                ${AppConfig.REGIONS.filter(r => r !== 'Вся Россия').map(r => `<option value="${r}" ${r === profile.region ? 'selected' : ''}>${r}</option>`).join('')}
+              </select>
+            </div>
+
+            <!-- Photo Upload -->
+            <div>
+              <label class="block text-xs font-bold text-agro-dark mb-1">Фотография (сжатие автоматически)</label>
+              <label class="flex flex-col items-center justify-center w-full min-h-[110px] rounded-2xl border-2 border-dashed border-agro-gold/60 bg-agro-beige/60 cursor-pointer p-3 text-center">
+                ${this.state.uploadedPhotoDataUrl
+                  ? `<img src="${this.state.uploadedPhotoDataUrl}" class="max-h-40 rounded-xl object-cover mb-2 shadow" /><span class="text-xs font-semibold text-agro-green">Нажмите, чтобы заменить фото</span>`
+                  : `<svg class="w-8 h-8 text-agro-gold mb-1" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="8.5" cy="8.5" r="1.5"/><polyline points="21 15 16 10 5 21"/></svg>
+                     <span class="text-xs font-semibold text-agro-dark">Выбрать фото с телефона</span>
+                     <span class="text-[10px] text-agro-muted mt-0.5">Если не выбрано — создадим фирменную карточку</span>`
+                }
+                <input type="file" accept="image/*" onchange="UIController.handlePhotoUpload(event)" class="hidden" />
+              </label>
+            </div>
+
+            <!-- Description -->
+            <div>
+              <label class="block text-xs font-bold text-agro-dark mb-1">Подробное описание *</label>
+              <textarea name="description" required rows="3" placeholder="Укажите состояние, объемы, условия доставки и оплаты..." class="w-full p-3 rounded-xl bg-agro-beige border border-agro-border text-sm"></textarea>
+            </div>
+
+            <!-- Contact -->
+            <div>
+              <label class="block text-xs font-bold text-agro-dark mb-1">Телефон или Telegram *</label>
+              <input name="contact" type="text" required value="${this.esc(profile.phone || profile.username || '+7 (918) 000-00-00')}" class="w-full h-11 px-3.5 rounded-xl bg-agro-beige border border-agro-border text-sm" />
+            </div>
+
+            <!-- VIP Option -->
+            <label class="flex items-center justify-between p-3.5 rounded-2xl bg-agro-gold/15 border border-agro-gold/40 cursor-pointer">
+              <div class="pr-2">
+                <div class="text-xs font-extrabold text-agro-dark flex items-center gap-1.5">
+                  <span class="px-1.5 py-0.5 rounded gold-gradient text-[9px] uppercase">VIP</span>
+                  Подключить VIP-размещение
+                </div>
+                <div class="text-[11px] text-agro-muted mt-0.5">Закрепление вверху каталога (демо бесплатно)</div>
+              </div>
+              <input name="vip" type="checkbox" class="w-5 h-5 accent-agro-dark rounded" />
+            </label>
+
+            <button type="submit" class="w-full h-12 rounded-2xl agro-gradient text-white font-bold text-sm shadow-lg active:scale-[0.99] transition">
+              Опубликовать объявление
+            </button>
+          </form>
+        `;
+      },
+
+      handlePhotoUpload(event) {
+        const file = event.target.files && event.target.files[0];
+        if (!file) return;
+
+        const reader = new FileReader();
+        reader.onload = (e) => {
+          const img = new Image();
+          img.onload = () => {
+            const canvas = document.createElement('canvas');
+            const MAX_W = 640;
+            const scale = Math.min(1, MAX_W / img.width);
+            canvas.width = Math.round(img.width * scale);
+            canvas.height = Math.round(img.height * scale);
+            const ctx = canvas.getContext('2d');
+            ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+            this.state.uploadedPhotoDataUrl = canvas.toDataURL('image/jpeg', 0.72);
+            TelegramService.haptic('success');
+            this.toast('Фото загружено и оптимизировано');
+            this.render();
+          };
+          img.src = e.target.result;
+        };
+        reader.readAsDataURL(file);
+      },
+
+      submitListing(event) {
+        event.preventDefault();
+        const form = event.target;
+        const fd = new FormData(form);
+        const profile = StorageService.getProfile();
+        const catId = fd.get('category');
+        const title = String(fd.get('title')).trim();
+        const price = Number(fd.get('price'));
+        const unit = fd.get('unit');
+        const region = fd.get('region');
+        const description = String(fd.get('description')).trim();
+        const contact = String(fd.get('contact')).trim();
+        const vip = fd.get('vip') === 'on';
+
+        const newAd = {
+          id: 'ad_user_' + Date.now(),
+          isMine: true,
+          category: catId,
+          title,
+          price,
+          unit,
+          region,
+          date: 'Только что',
+          createdAt: Date.now(),
+          vip,
+          verified: Boolean(profile.isPro),
+          pro: Boolean(profile.isPro),
+          specs: `${profile.company || 'Частное хозяйство'} • ${region}`,
+          description,
+          seller: {
+            id: profile.id,
+            name: profile.company ? `${profile.name} (${profile.company})` : profile.name,
+            rating: 5.0,
+            reviews: 1,
+            phone: contact,
+            telegram: profile.username || '@agro_user',
+            pro: Boolean(profile.isPro)
+          },
+          image: this.state.uploadedPhotoDataUrl || SeedData.makeBannerSVG(catId, title.slice(0, 22), `${this.formatPrice(price)} ${unit}`)
+        };
+
+        if (StorageService.addListing(newAd)) {
+          this.state.uploadedPhotoDataUrl = null;
+          this.state.createPreselectCategory = null;
+          TelegramService.haptic('success');
+          this.toast('Объявление опубликовано!');
+          this.navigate('home');
+        }
+      },
+
+      /**
+       * -----------------------------------------------------------------------
+       * ЭКРАН 4: ИЗБРАННОЕ
+       * -----------------------------------------------------------------------
+       */
+      renderFavorites() {
+        const favIds = StorageService.getFavorites();
+        const favAds = StorageService.getListings().filter(a => favIds.includes(a.id));
+
+        return `
+          <div class="mb-3.5">
+            <h1 class="text-lg font-extrabold text-agro-dark">Избранное <span class="text-agro-muted font-semibold">(${favAds.length})</span></h1>
+            <p class="text-xs text-agro-muted">Сохраненные предложения и техника</p>
+          </div>
+
+          ${favAds.length === 0 ? `
+            <div class="bg-white rounded-2xl p-8 text-center border border-agro-border">
+              <div class="w-12 h-12 rounded-2xl bg-agro-beige text-agro-gold mx-auto flex items-center justify-center mb-3">
+                <svg class="w-6 h-6" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z"/></svg>
+              </div>
+              <div class="font-bold text-sm mb-1">Список избранного пуст</div>
+              <div class="text-xs text-agro-muted mb-4">Нажимайте на сердечко в каталоге, чтобы не потерять выгодные лоты.</div>
+              <button onclick="UIController.navigate('home')" class="px-5 py-2.5 rounded-xl agro-gradient text-white text-xs font-semibold">Перейти в каталог</button>
+            </div>
+          ` : `
+            <div class="grid grid-cols-2 sm:grid-cols-3 gap-2.5">
+              ${favAds.map(ad => this.renderListingCard(ad, true)).join('')}
+            </div>
+          `}
+        `;
+      },
+
+      /**
+       * -----------------------------------------------------------------------
+       * ЭКРАН 5: ПРОФИЛЬ (МОИ ОБЪЯВЛЕНИЯ / ЧАТЫ / ТАРИФЫ PRO)
+       * -----------------------------------------------------------------------
+       */
+      renderProfile() {
+        const profile = StorageService.getProfile();
+        const myAds = StorageService.getListings().filter(a => a.isMine);
+        const chats = StorageService.getChats();
+        const sub = this.state.profileSubtab;
+
+        return `
+          <!-- Profile Header Card -->
+          <div class="agro-gradient text-white rounded-2xl p-4 mb-3.5 shadow-md">
+            <div class="flex items-center justify-between gap-3">
+              <div class="flex items-center gap-3 min-w-0">
+                <div class="w-13 h-13 w-12 h-12 rounded-2xl gold-gradient text-agro-dark font-extrabold text-lg flex items-center justify-center shrink-0 shadow">
+                  ${this.esc((profile.name || 'А')[0].toUpperCase())}
+                </div>
+                <div class="min-w-0">
+                  <div class="font-bold text-base truncate flex items-center gap-1.5">
+                    ${this.esc(profile.name)}
+                    ${profile.isPro ? `<span class="px-1.5 py-0.5 rounded bg-agro-gold text-agro-dark text-[9px] font-extrabold">PRO</span>` : ''}
+                  </div>
+                  <div class="text-xs text-white/80 truncate">${this.esc(profile.company || profile.role)}</div>
+                  <div class="text-[11px] text-agro-goldLight mt-0.5">${this.esc(profile.region)}</div>
+                </div>
+              </div>
+              <button onclick="UIController.openEditProfileModal()" class="px-3 py-2 rounded-xl bg-white/15 hover:bg-white/20 text-xs font-semibold shrink-0 active:scale-95 transition">
+                Изм.
+              </button>
+            </div>
+          </div>
+
+          <!-- Subtabs -->
+          <div class="grid grid-cols-3 gap-1.5 bg-white p-1.5 rounded-2xl border border-agro-border mb-3.5">
+            <button onclick="UIController.setProfileSubtab('my_ads')" class="py-2 rounded-xl text-xs font-bold transition ${sub === 'my_ads' ? 'agro-gradient text-white shadow-sm' : 'text-agro-muted'}">
+              Мои (${myAds.length})
+            </button>
+            <button onclick="UIController.setProfileSubtab('chats')" class="py-2 rounded-xl text-xs font-bold transition ${sub === 'chats' ? 'agro-gradient text-white shadow-sm' : 'text-agro-muted'}">
+              Чаты (${chats.length})
+            </button>
+            <button onclick="UIController.setProfileSubtab('pro')" class="py-2 rounded-xl text-xs font-bold transition ${sub === 'pro' ? 'gold-gradient text-agro-dark shadow-sm' : 'text-agro-muted'}">
+              Тарифы PRO
+            </button>
+          </div>
+
+          <!-- Subtab Content -->
+          ${sub === 'my_ads' ? this.renderMyAds(myAds) : sub === 'chats' ? this.renderChatsList(chats) : this.renderTariffs(profile)}
+        `;
+      },
+
+      setProfileSubtab(sub) {
+        TelegramService.haptic('light');
+        this.state.profileSubtab = sub;
+        this.render();
+      },
+
+      renderMyAds(myAds) {
+        if (myAds.length === 0) {
+          return `
+            <div class="bg-white rounded-2xl p-6 text-center border border-agro-border">
+              <div class="font-bold text-sm mb-1">У вас пока нет объявлений</div>
+              <div class="text-xs text-agro-muted mb-4">Опубликуйте технику, зерно, землю или услуги бесплатно.</div>
+              <button onclick="UIController.navigate('create')" class="px-5 py-2.5 rounded-xl gold-gradient text-agro-dark text-xs font-bold shadow">+ Подать объявление</button>
+            </div>
+          `;
+        }
+        return `
+          <div class="space-y-2.5">
+            ${myAds.map(ad => `
+              <div class="bg-white rounded-2xl p-3 border border-agro-border shadow-sm">
+                <div class="flex gap-3" onclick="UIController.openListingModal('${ad.id}')">
+                  <img src="${ad.image}" class="w-20 h-20 rounded-xl object-cover shrink-0 bg-agro-dark" />
+                  <div class="min-w-0 flex-1">
+                    <div class="flex items-center gap-1.5 mb-0.5">
+                      ${ad.vip ? `<span class="px-1.5 py-0.5 rounded gold-gradient text-agro-dark text-[9px] font-extrabold">VIP</span>` : ''}
+                      <span class="text-[10px] text-agro-muted">${ad.date}</span>
+                    </div>
+                    <div class="font-bold text-sm text-agro-dark">${this.formatPrice(ad.price)} ${this.esc(ad.unit)}</div>
+                    <div class="text-xs text-agro-text line-clamp-2">${this.esc(ad.title)}</div>
+                  </div>
+                </div>
+                <div class="grid grid-cols-2 gap-2 mt-3 pt-2.5 border-t border-agro-beige">
+                  <button onclick="UIController.promoteMyAd('${ad.id}')" class="py-2 rounded-xl text-xs font-bold ${ad.vip ? 'bg-agro-beige text-agro-muted' : 'gold-gradient text-agro-dark'}">
+                    ${ad.vip ? 'VIP активен ✓' : 'Продвинуть в VIP'}
+                  </button>
+                  <button onclick="UIController.deleteMyAd('${ad.id}')" class="py-2 rounded-xl bg-red-50 text-red-700 text-xs font-bold">
+                    Удалить
+                  </button>
+                </div>
+              </div>
+            `).join('')}
+          </div>
+        `;
+      },
+
+      promoteMyAd(id) {
+        StorageService.updateListing(id, { vip: true });
+        TelegramService.haptic('success');
+        this.toast('VIP-статус активирован! Объявление поднято в топ.');
+        this.render();
+      },
+
+      deleteMyAd(id) {
+        StorageService.deleteListing(id);
+        TelegramService.haptic('warning');
+        this.toast('Объявление удалено', 'info');
+        this.render();
+      },
+
+      renderChatsList(chats) {
+        if (chats.length === 0) {
+          return `
+            <div class="bg-white rounded-2xl p-6 text-center border border-agro-border">
+              <div class="font-bold text-sm mb-1">Сообщений пока нет</div>
+              <div class="text-xs text-agro-muted">Откройте любое объявление и нажмите «Написать», чтобы начать диалог с продавцом.</div>
+            </div>
+          `;
+        }
+        return `
+          <div class="space-y-2">
+            ${chats.map(c => {
+              const last = c.messages[c.messages.length - 1];
+              return `
+                <button onclick="UIController.openChatModal('${c.id}')" class="w-full text-left bg-white rounded-2xl p-3.5 border border-agro-border shadow-sm flex items-center gap-3 active:scale-[0.99] transition">
+                  <div class="w-11 h-11 rounded-xl agro-gradient text-agro-goldLight font-bold flex items-center justify-center shrink-0">
+                    ${this.esc(c.sellerName[0].toUpperCase())}
+                  </div>
+                  <div class="min-w-0 flex-1">
+                    <div class="flex items-center justify-between gap-2">
+                      <span class="font-bold text-xs text-agro-dark truncate">${this.esc(c.sellerName)}</span>
+                      <span class="text-[10px] text-agro-muted shrink-0">${last?.time || ''}</span>
+                    </div>
+                    <div class="text-[11px] text-agro-green font-medium truncate">${this.esc(c.listingTitle)}</div>
+                    <div class="text-xs text-agro-muted truncate mt-0.5">${this.esc(last?.text || '')}</div>
+                  </div>
+                  ${c.unread > 0 ? `<span class="w-5 h-5 rounded-full bg-red-600 text-white text-[10px] font-bold flex items-center justify-center shrink-0">${c.unread}</span>` : ''}
+                </button>
+              `;
+            }).join('')}
+          </div>
+        `;
+      },
+
+      renderTariffs(profile) {
+        return `
+          <div class="space-y-3">
+            ${AppConfig.TARIFFS.map(t => `
+              <div class="bg-white rounded-2xl p-4 border ${t.id === 'pro' ? 'border-agro-gold shadow-md' : 'border-agro-border shadow-sm'}">
+                <div class="flex items-center justify-between mb-2">
+                  <div>
+                    <span class="inline-block px-2 py-0.5 rounded-md ${t.id === 'pro' ? 'gold-gradient text-agro-dark' : 'bg-agro-beige text-agro-muted'} text-[10px] font-bold mb-1">${t.badge}</span>
+                    <h3 class="font-extrabold text-base text-agro-dark">${t.name}</h3>
+                  </div>
+                  <div class="text-right">
+                    <div class="font-extrabold text-lg text-agro-dark">${t.price}</div>
+                    <div class="text-[10px] text-agro-muted">${t.period}</div>
+                  </div>
+                </div>
+                <ul class="space-y-1.5 mb-3.5">
+                  ${t.features.map(f => `
+                    <li class="text-xs text-agro-text flex items-center gap-2">
+                      <svg class="w-4 h-4 text-agro-gold shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="20 6 9 17 4 12"/></svg>
+                      ${f}
+                    </li>
+                  `).join('')}
+                </ul>
+                ${t.id === 'pro' ? `
+                  <button onclick="UIController.activateProDemo()" class="w-full py-2.5 rounded-xl ${profile.isPro ? 'bg-emerald-100 text-emerald-900' : 'gold-gradient text-agro-dark shadow'} text-xs font-extrabold">
+                    ${profile.isPro ? 'Бизнес PRO активен ✓' : 'Активировать PRO (демо)'}
+                  </button>
+                ` : t.id === 'vip' ? `
+                  <button onclick="UIController.setProfileSubtab('my_ads')" class="w-full py-2.5 rounded-xl agro-gradient text-white text-xs font-bold">
+                    Выбрать объявление для VIP
+                  </button>
+                ` : `
+                  <div class="text-center text-[11px] font-semibold text-agro-muted py-1">Ваш текущий базовый план</div>
+                `}
+              </div>
+            `).join('')}
+          </div>
+        `;
+      },
+
+      activateProDemo() {
+        const profile = StorageService.getProfile();
+        profile.isPro = !profile.isPro;
+        StorageService.saveProfile(profile);
+        TelegramService.haptic('success');
+        this.toast(profile.isPro ? 'Статус Бизнес PRO активирован!' : 'Статус PRO отключен');
+        this.render();
+      },
+
+      /**
+       * =======================================================================
+       * МОДАЛЬНЫЕ ОКНА (Детали, Регион, Фильтры, Чат, Жалоба, Уведомления, Профиль)
+       * =======================================================================
+       */
+      showModal(html) {
+        const root = document.getElementById('modal-root');
+        const container = document.getElementById('modal-container');
+        container.innerHTML = html;
+        root.classList.remove('hidden');
+        document.body.style.overflow = 'hidden';
+      },
+
+      closeModal() {
+        const root = document.getElementById('modal-root');
+        root.classList.add('hidden');
+        document.body.style.overflow = '';
+        this.state.activeChatId = null;
+      },
+
+      // 1. Детальная карточка объявления
+      openListingModal(adId) {
+        const ad = StorageService.getListings().find(a => a.id === adId);
+        if (!ad) return;
+        TelegramService.haptic('light');
+        const isFav = StorageService.getFavorites().includes(ad.id);
+        const cat = AppConfig.CATEGORIES.find(c => c.id === ad.category);
+
+        this.showModal(`
+          <div class="flex items-center justify-between px-4 py-3 bg-white border-b border-agro-border shrink-0">
+            <span class="text-xs font-bold text-agro-muted">${cat ? cat.name : 'Объявление'}</span>
+            <button onclick="UIController.closeModal()" class="w-8 h-8 rounded-full bg-agro-beige flex items-center justify-center text-agro-dark font-bold">✕</button>
+          </div>
+
+          <div class="overflow-y-auto flex-1 pb-6">
+            <div class="relative aspect-[16/10] bg-agro-dark">
+              <img src="${ad.image}" class="w-full h-full object-cover" />
+              <div class="absolute top-3 left-3 flex gap-1.5">
+                ${ad.vip ? `<span class="px-2 py-0.5 rounded-md gold-gradient text-agro-dark text-[10px] font-extrabold">VIP</span>` : ''}
+                ${ad.verified ? `<span class="px-2 py-0.5 rounded-md bg-emerald-800/90 text-white text-[10px] font-semibold">Проверено</span>` : ''}
+              </div>
+            </div>
+
+            <div class="p-4 space-y-4">
+              <!-- Price & Title -->
+              <div>
+                <div class="text-2xl font-extrabold text-agro-dark">${this.formatPrice(ad.price)} <span class="text-lg text-agro-green">${this.esc(ad.unit)}</span></div>
+                <h2 class="text-base font-bold text-agro-text mt-1 leading-snug">${this.esc(ad.title)}</h2>
+                <div class="flex items-center gap-3 text-xs text-agro-muted mt-2">
+                  <span>📍 ${this.esc(ad.region)}</span>
+                  <span>🕒 ${this.esc(ad.date)}</span>
+                </div>
+              </div>
+
+              <!-- Specs -->
+              ${ad.specs ? `
+                <div class="p-3 rounded-2xl bg-white border border-agro-border text-xs font-medium text-agro-dark">
+                  ${this.esc(ad.specs)}
+                </div>
+              ` : ''}
+
+              <!-- Description -->
+              <div>
+                <div class="text-xs font-bold text-agro-muted uppercase mb-1">Описание</div>
+                <p class="text-sm text-agro-text leading-relaxed">${this.esc(ad.description)}</p>
+              </div>
+
+              <!-- Seller Block -->
+              <div class="p-3.5 rounded-2xl bg-white border border-agro-border flex items-center justify-between gap-3">
+                <div class="flex items-center gap-3 min-w-0">
+                  <div class="w-11 h-11 rounded-xl agro-gradient text-agro-goldLight font-bold flex items-center justify-center shrink-0">
+                    ${this.esc((ad.seller?.name || 'П')[0].toUpperCase())}
+                  </div>
+                  <div class="min-w-0">
+                    <div class="font-bold text-sm text-agro-dark truncate flex items-center gap-1.5">
+                      ${this.esc(ad.seller?.name)}
+                      ${ad.seller?.pro ? `<span class="px-1.5 py-0.5 rounded bg-agro-dark text-agro-goldLight text-[9px] font-bold">PRO</span>` : ''}
+                    </div>
+                    <div class="text-xs text-agro-muted mt-0.5">
+                      <span class="text-agro-gold font-bold">★ ${ad.seller?.rating || 4.9}</span> • ${ad.seller?.reviews || 12} отзывов
+                    </div>
+                  </div>
+                </div>
+              </div>
+
+              <!-- Secondary Actions -->
+              <div class="grid grid-cols-3 gap-2">
+                <button onclick="UIController.toggleFav('${ad.id}'); UIController.openListingModal('${ad.id}')" class="py-2.5 rounded-xl bg-white border border-agro-border text-xs font-semibold flex items-center justify-center gap-1">
+                  ${isFav ? '❤️ В избранном' : '🤍 В избранное'}
+                </button>
+                <button onclick="UIController.copyText('${this.esc(ad.title)} — ${this.formatPrice(ad.price)} ${this.esc(ad.unit)} (AGRO MARKET)', 'Ссылка скопирована')" class="py-2.5 rounded-xl bg-white border border-agro-border text-xs font-semibold">
+                  ↗ Поделиться
+                </button>
+                <button onclick="UIController.openReportModal('${ad.id}')" class="py-2.5 rounded-xl bg-white border border-agro-border text-xs font-semibold text-red-700">
+                  ⚑ Жалоба
+                </button>
+              </div>
+            </div>
+          </div>
+
+          <!-- Sticky Bottom CTA -->
+          <div class="p-3 bg-white border-t border-agro-border safe-bottom grid grid-cols-2 gap-2.5 shrink-0">
+            <button onclick="UIController.startChatFromListing('${ad.id}')" class="h-12 rounded-xl agro-gradient text-white font-bold text-sm shadow active:scale-95 transition">
+              💬 Написать
+            </button>
+            <button onclick="UIController.showContactModal('${ad.id}')" class="h-12 rounded-xl gold-gradient text-agro-dark font-bold text-sm shadow active:scale-95 transition">
+              📞 Контакт
+            </button>
+          </div>
+        `);
+      },
+
+      showContactModal(adId) {
+        const ad = StorageService.getListings().find(a => a.id === adId);
+        if (!ad) return;
+        this.showModal(`
+          <div class="p-5 bg-white safe-bottom space-y-4">
+            <div class="flex items-center justify-between">
+              <h3 class="font-extrabold text-base text-agro-dark">Контакты продавца</h3>
+              <button onclick="UIController.closeModal()" class="w-8 h-8 rounded-full bg-agro-beige font-bold">✕</button>
+            </div>
+            <div class="p-3.5 rounded-2xl bg-agro-beige space-y-2">
+              <div class="font-bold text-sm text-agro-dark">${this.esc(ad.seller?.name)}</div>
+              <div class="flex items-center justify-between bg-white p-2.5 rounded-xl border border-agro-border">
+                <span class="text-sm font-bold">${this.esc(ad.seller?.phone)}</span>
+                <button onclick="UIController.copyText('${this.esc(ad.seller?.phone)}', 'Телефон скопирован')" class="px-3 py-1.5 rounded-lg agro-gradient text-white text-xs font-semibold">Копировать</button>
+              </div>
+              <div class="flex items-center justify-between bg-white p-2.5 rounded-xl border border-agro-border">
+                <span class="text-sm font-semibold text-agro-green">${this.esc(ad.seller?.telegram)}</span>
+                <button onclick="UIController.copyText('${this.esc(ad.seller?.telegram)}', 'Telegram скопирован')" class="px-3 py-1.5 rounded-lg gold-gradient text-agro-dark text-xs font-bold">Копировать</button>
+              </div>
+            </div>
+          </div>
+        `);
+      },
+
+      // 2. Выбор региона РФ + СНГ
+      openRegionModal(query = '') {
+        const q = query.trim().toLowerCase();
+        const filtered = AppConfig.REGIONS.filter(r => r.toLowerCase().includes(q));
+
+        this.showModal(`
+          <div class="p-4 bg-white border-b border-agro-border flex items-center justify-between shrink-0">
+            <h3 class="font-extrabold text-base text-agro-dark">Выбор региона</h3>
+            <button onclick="UIController.closeModal()" class="w-8 h-8 rounded-full bg-agro-beige font-bold">✕</button>
+          </div>
+          <div class="p-3 bg-white border-b border-agro-border shrink-0">
+            <input type="text" value="${this.esc(query)}" oninput="UIController.openRegionModal(this.value)" placeholder="Поиск региона России..." class="w-full h-10 px-3.5 rounded-xl bg-agro-beige border border-agro-border text-sm" autofocus />
+          </div>
+          <div class="overflow-y-auto p-3 space-y-1.5 flex-1">
+            ${filtered.map(r => `
+              <button onclick="UIController.selectRegion('${r}')" class="w-full text-left px-3.5 py-3 rounded-xl text-sm font-semibold flex items-center justify-between ${r === this.state.selectedRegion ? 'agro-gradient text-white' : 'bg-white text-agro-dark border border-agro-border'}">
+                <span>${r}</span>
+                ${r === this.state.selectedRegion ? '<span>✓</span>' : ''}
+              </button>
+            `).join('')}
+
+            <div class="pt-3 mt-2 border-t border-agro-border">
+              <div class="text-[11px] font-bold text-agro-muted uppercase mb-2 px-1">Расширение на СНГ</div>
+              ${AppConfig.CIS_EXPANSION.map(c => `
+                <div class="px-3.5 py-2.5 rounded-xl bg-white/60 border border-agro-border flex items-center justify-between mb-1.5 opacity-80">
+                  <span class="text-xs font-bold text-agro-dark">${c.name}</span>
+                  <span class="text-[10px] px-2 py-0.5 rounded-full bg-agro-gold/20 text-agro-dark font-semibold">${c.status}</span>
+                </div>
+              `).join('')}
+            </div>
+          </div>
+        `);
+      },
+
+      selectRegion(reg) {
+        TelegramService.haptic('light');
+        this.state.selectedRegion = reg;
+        this.closeModal();
+        this.render();
+      },
+
+      // 3. Расширенные фильтры
+      openFiltersModal() {
+        const f = this.state.filters;
+        this.showModal(`
+          <div class="p-4 bg-white border-b border-agro-border flex items-center justify-between">
+            <h3 class="font-extrabold text-base text-agro-dark">Фильтры и сортировка</h3>
+            <button onclick="UIController.closeModal()" class="w-8 h-8 rounded-full bg-agro-beige font-bold">✕</button>
+          </div>
+          <form onsubmit="UIController.applyFilters(event)" class="p-4 space-y-4 overflow-y-auto safe-bottom">
+            <div>
+              <label class="block text-xs font-bold text-agro-dark mb-1.5">Сортировка</label>
+              <select name="sort" class="w-full h-11 px-3 rounded-xl bg-white border border-agro-border text-sm font-medium">
+                <option value="vip" ${f.sort === 'vip' ? 'selected' : ''}>Сначала VIP и новые</option>
+                <option value="cheap" ${f.sort === 'cheap' ? 'selected' : ''}>Сначала дешевле</option>
+                <option value="expensive" ${f.sort === 'expensive' ? 'selected' : ''}>Сначала дороже</option>
+                <option value="new" ${f.sort === 'new' ? 'selected' : ''}>По дате (новые)</option>
+              </select>
+            </div>
+            <div class="grid grid-cols-2 gap-2.5">
+              <div>
+                <label class="block text-xs font-bold text-agro-dark mb-1">Цена от (₽)</label>
+                <input name="priceMin" type="number" value="${f.priceMin}" placeholder="0" class="w-full h-11 px-3 rounded-xl bg-white border border-agro-border text-sm" />
+              </div>
+              <div>
+                <label class="block text-xs font-bold text-agro-dark mb-1">Цена до (₽)</label>
+                <input name="priceMax" type="number" value="${f.priceMax}" placeholder="Любая" class="w-full h-11 px-3 rounded-xl bg-white border border-agro-border text-sm" />
+              </div>
+            </div>
+            <div class="space-y-2">
+              <label class="flex items-center justify-between p-3 rounded-xl bg-white border border-agro-border">
+                <span class="text-xs font-bold">Только VIP-объявления</span>
+                <input name="onlyVip" type="checkbox" ${f.onlyVip ? 'checked' : ''} class="w-5 h-5 accent-agro-dark" />
+              </label>
+              <label class="flex items-center justify-between p-3 rounded-xl bg-white border border-agro-border">
+                <span class="text-xs font-bold">Только проверенные продавцы</span>
+                <input name="onlyVerified" type="checkbox" ${f.onlyVerified ? 'checked' : ''} class="w-5 h-5 accent-agro-dark" />
+              </label>
+            </div>
+            <div class="grid grid-cols-2 gap-2.5 pt-2">
+              <button type="button" onclick="UIController.resetFilters(); UIController.closeModal()" class="h-11 rounded-xl bg-white border border-agro-border text-xs font-bold text-agro-dark">Сбросить</button>
+              <button type="submit" class="h-11 rounded-xl agro-gradient text-white text-xs font-bold shadow">Применить</button>
+            </div>
+          </form>
+        `);
+      },
+
+      applyFilters(e) {
+        e.preventDefault();
+        const fd = new FormData(e.target);
+        this.state.filters = {
+          sort: fd.get('sort'),
+          priceMin: fd.get('priceMin'),
+          priceMax: fd.get('priceMax'),
+          onlyVip: fd.get('onlyVip') === 'on',
+          onlyVerified: fd.get('onlyVerified') === 'on'
+        };
+        TelegramService.haptic('light');
+        this.closeModal();
+        this.render();
+      },
+
+      // 4. Встроенный чат с продавцом
+      startChatFromListing(adId) {
+        const ad = StorageService.getListings().find(a => a.id === adId);
+        if (!ad) return;
+        const chats = StorageService.getChats();
+        const chatId = 'chat_' + (ad.seller?.id || ad.id);
+        let chat = chats.find(c => c.id === chatId);
+        if (!chat) {
+          chat = {
+            id: chatId,
+            sellerId: ad.seller?.id || 's_ext',
+            sellerName: ad.seller?.name || 'Продавец',
+            listingId: ad.id,
+            listingTitle: ad.title,
+            unread: 0,
+            messages: [
+              { from: 'seller', text: `Здравствуйте! Вы интересовались: «${ad.title}». Чем могу помочь?`, time: this.nowTime() }
+            ]
+          };
+          chats.unshift(chat);
+          StorageService.saveChats(chats);
+        }
+        this.openChatModal(chatId);
+      },
+
+      openChatModal(chatId) {
+        this.state.activeChatId = chatId;
+        const chats = StorageService.getChats();
+        const chat = chats.find(c => c.id === chatId);
+        if (!chat) return;
+        chat.unread = 0;
+        StorageService.saveChats(chats);
+        this.updateBadges();
+
+        this.showModal(`
+          <div class="p-3.5 agro-gradient text-white flex items-center justify-between gap-2 shrink-0">
+            <div class="min-w-0">
+              <div class="font-bold text-sm truncate">${this.esc(chat.sellerName)}</div>
+              <div class="text-[11px] text-agro-goldLight truncate">${this.esc(chat.listingTitle)}</div>
+            </div>
+            <button onclick="UIController.closeModal()" class="w-8 h-8 rounded-full bg-white/15 font-bold shrink-0">✕</button>
+          </div>
+
+          <div id="chat-messages-box" class="flex-1 overflow-y-auto p-3.5 space-y-2.5 bg-agro-beige min-h-[280px]">
+            ${chat.messages.map(m => `
+              <div class="flex ${m.from === 'me' ? 'justify-end' : 'justify-start'}">
+                <div class="max-w-[82%] px-3.5 py-2.5 rounded-2xl text-xs leading-relaxed shadow-sm ${m.from === 'me' ? 'agro-gradient text-white rounded-br-sm' : 'bg-white text-agro-dark border border-agro-border rounded-bl-sm'}">
+                  <div>${this.esc(m.text)}</div>
+                  <div class="text-[9px] mt-1 text-right ${m.from === 'me' ? 'text-white/60' : 'text-agro-muted'}">${m.time}</div>
+                </div>
+              </div>
+            `).join('')}
+          </div>
+
+          <form onsubmit="UIController.sendChatMessage(event, '${chat.id}')" class="p-3 bg-white border-t border-agro-border safe-bottom flex gap-2 shrink-0">
+            <input id="chat-input" type="text" required placeholder="Напишите сообщение..." class="flex-1 h-11 px-3.5 rounded-xl bg-agro-beige border border-agro-border text-sm" />
+            <button type="submit" class="px-4 h-11 rounded-xl gold-gradient text-agro-dark font-bold text-xs shadow active:scale-95 transition">Отпр.</button>
+          </form>
+        `);
+
+        const box = document.getElementById('chat-messages-box');
+        if (box) box.scrollTop = box.scrollHeight;
+      },
+
+      sendChatMessage(e, chatId) {
+        e.preventDefault();
+        const input = document.getElementById('chat-input');
+        const text = input.value.trim();
+        if (!text) return;
+
+        const chats = StorageService.getChats();
+        const chat = chats.find(c => c.id === chatId);
+        if (!chat) return;
+
+        chat.messages.push({ from: 'me', text, time: this.nowTime() });
+        StorageService.saveChats(chats);
+        TelegramService.haptic('light');
+        this.openChatModal(chatId);
+
+        // Реалистичный автоответ продавца через 1 секунду
+        setTimeout(() => {
+          const updatedChats = StorageService.getChats();
+          const c = updatedChats.find(x => x.id === chatId);
+          if (!c) return;
+          const replies = [
+            'Принято! Подскажите ваш регион и нужный объем, рассчитаю точную стоимость с доставкой.',
+            'Да, предложение актуально. Можем созвониться или отправить документы и фото прямо сюда.',
+            'Отлично! Работаем с НДС и без НДС, готовы обсудить условия отгрузки.'
+          ];
+          const reply = replies[c.messages.length % replies.length];
+          c.messages.push({ from: 'seller', text: reply, time: this.nowTime() });
+          if (this.state.activeChatId !== chatId) {
+            c.unread = (c.unread || 0) + 1;
+          }
+          StorageService.saveChats(updatedChats);
+          this.updateBadges();
+          if (this.state.activeChatId === chatId) {
+            this.openChatModal(chatId);
+          }
+        }, 1000);
+      },
+
+      nowTime() {
+        const d = new Date();
+        return d.toTimeString().slice(0, 5);
+      },
+
+      // 5. Жалоба и модерация
+      openReportModal(adId) {
+        this.showModal(`
+          <div class="p-4 bg-white border-b border-agro-border flex items-center justify-between">
+            <h3 class="font-extrabold text-base text-agro-dark">Пожаловаться на объявление</h3>
+            <button onclick="UIController.closeModal()" class="w-8 h-8 rounded-full bg-agro-beige font-bold">✕</button>
+          </div>
+          <form onsubmit="UIController.submitReport(event, '${adId}')" class="p-4 space-y-3 safe-bottom">
+            <select name="reason" class="w-full h-11 px-3 rounded-xl bg-white border border-agro-border text-sm">
+              <option>Неактуальная цена или товар продан</option>
+              <option>Подозрение на мошенничество</option>
+              <option>Неверная категория / спам</option>
+              <option>Нарушение правил площадки</option>
+            </select>
+            <textarea name="comment" rows="3" placeholder="Опишите проблему подробнее (необязательно)..." class="w-full p-3 rounded-xl bg-white border border-agro-border text-sm"></textarea>
+            <button type="submit" class="w-full h-11 rounded-xl bg-red-700 text-white font-bold text-xs">Отправить в модерацию</button>
+          </form>
+        `);
+      },
+
+      submitReport(e, adId) {
+        e.preventDefault();
+        const fd = new FormData(e.target);
+        StorageService.addReport({ adId, reason: fd.get('reason'), comment: fd.get('comment') });
+        TelegramService.haptic('success');
+        this.closeModal();
+        this.toast('Жалоба отправлена модераторам. Спасибо!');
+      },
+
+      // 6. Уведомления
+      openNotificationsModal() {
+        const notifs = StorageService.getNotifications();
+        StorageService.markAllNotificationsRead();
+        this.updateBadges();
+
+        this.showModal(`
+          <div class="p-4 bg-white border-b border-agro-border flex items-center justify-between">
+            <h3 class="font-extrabold text-base text-agro-dark">Уведомления</h3>
+            <button onclick="UIController.closeModal()" class="w-8 h-8 rounded-full bg-agro-beige font-bold">✕</button>
+          </div>
+          <div class="p-4 space-y-2.5 overflow-y-auto safe-bottom">
+            ${notifs.map(n => `
+              <div class="p-3.5 rounded-2xl bg-white border border-agro-border shadow-sm">
+                <div class="flex items-center justify-between gap-2 mb-1">
+                  <span class="font-bold text-xs text-agro-dark">${this.esc(n.title)}</span>
+                  <span class="text-[10px] text-agro-muted">${this.esc(n.time)}</span>
+                </div>
+                <p class="text-xs text-agro-text leading-relaxed">${this.esc(n.text)}</p>
+              </div>
+            `).join('')}
+          </div>
+        `);
+      },
+
+      // 7. Редактирование профиля
+      openEditProfileModal() {
+        const p = StorageService.getProfile();
+        this.showModal(`
+          <div class="p-4 bg-white border-b border-agro-border flex items-center justify-between">
+            <h3 class="font-extrabold text-base text-agro-dark">Редактировать профиль</h3>
+            <button onclick="UIController.closeModal()" class="w-8 h-8 rounded-full bg-agro-beige font-bold">✕</button>
+          </div>
+          <form onsubmit="UIController.saveProfileForm(event)" class="p-4 space-y-3 overflow-y-auto safe-bottom">
+            <div>
+              <label class="block text-xs font-bold mb-1">Имя</label>
+              <input name="name" required value="${this.esc(p.name)}" class="w-full h-11 px-3 rounded-xl bg-white border border-agro-border text-sm" />
+            </div>
+            <div>
+              <label class="block text-xs font-bold mb-1">Хозяйство / Компания</label>
+              <input name="company" value="${this.esc(p.company)}" class="w-full h-11 px-3 rounded-xl bg-white border border-agro-border text-sm" />
+            </div>
+            <div>
+              <label class="block text-xs font-bold mb-1">Роль</label>
+              <select name="role" class="w-full h-11 px-3 rounded-xl bg-white border border-agro-border text-sm">
+                ${AppConfig.ROLES.map(r => `<option value="${r}" ${r === p.role ? 'selected' : ''}>${r}</option>`).join('')}
+              </select>
+            </div>
+            <div>
+              <label class="block text-xs font-bold mb-1">Регион</label>
+              <select name="region" class="w-full h-11 px-3 rounded-xl bg-white border border-agro-border text-sm">
+                ${AppConfig.REGIONS.filter(r => r !== 'Вся Россия').map(r => `<option value="${r}" ${r === p.region ? 'selected' : ''}>${r}</option>`).join('')}
+              </select>
+            </div>
+            <div>
+              <label class="block text-xs font-bold mb-1">Телефон</label>
+              <input name="phone" value="${this.esc(p.phone)}" class="w-full h-11 px-3 rounded-xl bg-white border border-agro-border text-sm" />
+            </div>
+            <button type="submit" class="w-full h-11 rounded-xl agro-gradient text-white font-bold text-sm">Сохранить</button>
+          </form>
+        `);
+      },
+
+      saveProfileForm(e) {
+        e.preventDefault();
+        const fd = new FormData(e.target);
+        const p = StorageService.getProfile();
+        StorageService.saveProfile({
+          ...p,
+          name: fd.get('name'),
+          company: fd.get('company'),
+          role: fd.get('role'),
+          region: fd.get('region'),
+          phone: fd.get('phone')
+        });
+        TelegramService.haptic('success');
+        this.closeModal();
+        this.toast('Профиль обновлен');
+        this.render();
+      }
+    };
+
+    // Запуск приложения после загрузки DOM
+    document.addEventListener('DOMContentLoaded', () => {
+      UIController.init();
+    });
+  </script>
+</body>
+</html>
