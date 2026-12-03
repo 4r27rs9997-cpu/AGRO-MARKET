@@ -1,0 +1,1847 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <title>AGRO MARKET v3.1 — Аграрная площадка и LIVESTOCK MARKET</title>
+
+  <!-- Telegram WebApp SDK -->
+  <script src="https://telegram.org/js/telegram-web-app.js"></script>
+
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          colors: {
+            agro: {
+              dark: '#0F3D2E',
+              green: '#164A33',
+              gold: '#C9A227',
+              goldLight: '#E5C158',
+              cream: '#F7F4EC',
+              charcoal: '#1A2420',
+              muted: '#5A6E64',
+              border: '#E4DEC9',
+              red: '#C0392B'
+            }
+          },
+          fontFamily: {
+            sans: ['Inter', '-apple-system', 'BlinkMacSystemFont', '"Segoe UI"', 'Roboto', 'sans-serif']
+          }
+        }
+      }
+    };
+  </script>
+
+  <style>
+    :root {
+      --safe-top: env(safe-area-inset-top, 0px);
+      --safe-bottom: env(safe-area-inset-bottom, 0px);
+    }
+    * { -webkit-tap-highlight-color: transparent; box-sizing: border-box; }
+    html, body {
+      margin: 0; padding: 0;
+      background-color: #F7F4EC;
+      color: #1A2420;
+      font-family: Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      overflow-x: hidden;
+      overscroll-behavior-y: none;
+    }
+    /* Prevent iOS Safari zoom on inputs */
+    input, select, textarea { font-size: 16px !important; }
+    .safe-top { padding-top: max(12px, var(--safe-top)); }
+    .safe-bottom { padding-bottom: max(10px, var(--safe-bottom)); }
+    .main-scroll { padding-bottom: calc(96px + var(--safe-bottom)); }
+    .no-scrollbar::-webkit-scrollbar { display: none; }
+    .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+    .gold-gradient { background: linear-gradient(135deg, #C9A227 0%, #E5C158 55%, #B88E1A 100%); }
+    .agro-gradient { background: linear-gradient(135deg, #0F3D2E 0%, #164A33 100%); }
+    @keyframes slideUp { from { transform: translateY(100%); opacity: 0.7; } to { transform: translateY(0); opacity: 1; } }
+    @keyframes fadeIn { from { opacity: 0; } to { opacity: 1; } }
+    .animate-slide-up { animation: slideUp 0.24s cubic-bezier(0.22, 1, 0.36, 1) forwards; }
+    .animate-fade-in { animation: fadeIn 0.18s ease-out forwards; }
+    .line-clamp-2 { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+  </style>
+</head>
+<body class="bg-agro-cream text-agro-charcoal antialiased">
+
+  <!-- ==================== APP SHELL ==================== -->
+  <div id="app" class="max-w-xl mx-auto min-h-screen relative bg-agro-cream shadow-sm">
+
+    <!-- STICKY TOP HEADER -->
+    <header class="sticky top-0 z-30 agro-gradient text-white safe-top px-3.5 pb-3 shadow-md rounded-b-2xl">
+      <div class="flex items-center justify-between gap-2">
+        <button onclick="App.navigate('home')" class="flex items-center gap-2.5 text-left active:opacity-80 transition">
+          <div class="w-10 h-10 rounded-xl gold-gradient flex items-center justify-center shadow shrink-0">
+            <svg class="w-6 h-6 text-agro-dark" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M12 2L4 5v6c0 5.55 3.84 10.74 8 12 4.16-1.26 8-6.45 8-12V5l-8-3z" fill="#0F3D2E" fill-opacity="0.12"/>
+              <path d="M12 18V7M12 10c-2 0-3-1.5-3-3 1.5 0 3 1 3 3zm0 0c2 0 3-1.5 3-3-1.5 0-3 1-3 3zm0 4c-2 0-3-1.5-3-3 1.5 0 3 1 3 3zm0 0c2 0 3-1.5 3-3-1.5 0-3 1-3 3z"/>
+            </svg>
+          </div>
+          <div>
+            <div class="font-extrabold text-[15px] tracking-wide leading-tight flex items-center gap-1">
+              AGRO <span class="text-agro-goldLight">MARKET</span>
+            </div>
+            <div id="header-db-status" class="text-[10px] text-white/80 leading-tight flex items-center gap-1">
+              <span class="w-1.5 h-1.5 rounded-full bg-emerald-400"></span> РФ и СНГ • v3.1
+            </div>
+          </div>
+        </button>
+
+        <div class="flex items-center gap-1.5">
+          <button onclick="HomeModule.openRegionModal()" class="flex items-center gap-1.5 bg-white/10 hover:bg-white/15 active:scale-95 transition px-3 py-2 rounded-xl text-xs font-semibold max-w-[140px]">
+            <svg class="w-3.5 h-3.5 text-agro-goldLight shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2">
+              <path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z"/><circle cx="12" cy="10" r="3"/>
+            </svg>
+            <span id="header-region-label" class="truncate">Вся Россия</span>
+          </button>
+
+          <button onclick="FarmShopModule.openCartModal()" aria-label="Корзина" class="relative w-10 h-10 rounded-xl bg-white/10 hover:bg-white/15 active:scale-95 transition flex items-center justify-center">
+            <svg class="w-5 h-5 text-white" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+              <circle cx="9" cy="21" r="1"/><circle cx="20" cy="21" r="1"/><path d="M1 1h4l2.68 13.39a2 2 0 0 0 2 1.61h9.72a2 2 0 0 0 2-1.61L23 6H6"/>
+            </svg>
+            <span id="cart-badge" class="hidden absolute -top-1 -right-1 min-w-[18px] h-[18px] px-1 rounded-full bg-agro-gold text-agro-dark text-[10px] font-extrabold flex items-center justify-center shadow">0</span>
+          </button>
+
+          <button onclick="CabinetModule.openNotificationsModal()" aria-label="Уведомления" class="relative w-10 h-10 rounded-xl bg-white/10 hover:bg-white/15 active:scale-95 transition flex items-center justify-center">
+            <svg class="w-5 h-5 text-white" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+              <path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.73 21a2 2 0 0 1-3.46 0"/>
+            </svg>
+            <span id="notif-badge" class="hidden absolute -top-1 -right-1 min-w-[18px] h-[18px] px-1 rounded-full bg-agro-red text-white text-[10px] font-bold flex items-center justify-center shadow">0</span>
+          </button>
+        </div>
+      </div>
+    </header>
+
+    <!-- MAIN CONTENT -->
+    <main id="main-content" class="main-scroll px-3.5 pt-3.5"></main>
+
+    <!-- FIXED 5-TAB BOTTOM NAVIGATION -->
+    <nav class="fixed bottom-0 left-1/2 -translate-x-1/2 w-full max-w-xl bg-white/95 backdrop-blur-md border-t border-agro-border safe-bottom z-30 shadow-[0_-4px_20px_rgba(15,61,46,0.08)]">
+      <div class="grid grid-cols-5 items-end px-1 pt-1.5">
+        <button onclick="App.navigate('home')" data-nav="home" class="nav-btn flex flex-col items-center justify-center py-1.5 rounded-xl text-agro-muted transition">
+          <svg class="w-6 h-6 mb-0.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><polyline points="9 22 9 12 15 12 15 22"/></svg>
+          <span class="text-[10px] font-semibold">Главная</span>
+        </button>
+
+        <button onclick="App.navigate('livestock')" data-nav="livestock" class="nav-btn flex flex-col items-center justify-center py-1.5 rounded-xl text-agro-muted transition">
+          <svg class="w-6 h-6 mb-0.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 11c0-3 2-5 5-5h6c3 0 5 2 5 5v4a3 3 0 0 1-3 3h-1v3h-2v-3H10v3H8v-3H7a3 3 0 0 1-3-3v-4zM4 8L2 6m18 2l2-2"/></svg>
+          <span class="text-[10px] font-semibold">Скот</span>
+        </button>
+
+        <button onclick="App.navigate('create')" data-nav="create" class="flex flex-col items-center justify-center -mt-4 pb-1 active:scale-95 transition">
+          <div class="w-12 h-12 rounded-2xl gold-gradient text-agro-dark shadow-lg flex items-center justify-center border-2 border-white">
+            <svg class="w-7 h-7" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
+          </div>
+          <span class="text-[10px] font-bold text-agro-dark mt-1">Подать</span>
+        </button>
+
+        <button onclick="App.navigate('chats')" data-nav="chats" class="nav-btn relative flex flex-col items-center justify-center py-1.5 rounded-xl text-agro-muted transition">
+          <div class="relative">
+            <svg class="w-6 h-6 mb-0.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>
+            <span id="chat-badge" class="hidden absolute -top-1 -right-2 min-w-[16px] h-[16px] px-1 rounded-full bg-agro-red text-white text-[9px] font-bold flex items-center justify-center">0</span>
+          </div>
+          <span class="text-[10px] font-semibold">Чаты</span>
+        </button>
+
+        <button onclick="App.navigate('cabinet')" data-nav="cabinet" class="nav-btn flex flex-col items-center justify-center py-1.5 rounded-xl text-agro-muted transition">
+          <svg class="w-6 h-6 mb-0.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>
+          <span class="text-[10px] font-semibold">Кабинет</span>
+        </button>
+      </div>
+    </nav>
+  </div>
+
+  <!-- MODAL ROOT -->
+  <div id="modal-root" class="fixed inset-0 z-50 hidden">
+    <div onclick="App.closeModal()" class="absolute inset-0 bg-agro-dark/65 backdrop-blur-[2px] animate-fade-in"></div>
+    <div id="modal-container" class="absolute inset-x-0 bottom-0 max-w-xl mx-auto max-h-[92vh] bg-agro-cream rounded-t-3xl shadow-2xl overflow-hidden flex flex-col animate-slide-up"></div>
+  </div>
+
+  <!-- TOAST ROOT -->
+  <div id="toast-container" class="fixed top-20 left-1/2 -translate-x-1/2 z-[60] w-[92%] max-w-md pointer-events-none flex flex-col gap-2 items-center"></div>
+
+  <!-- ==================== APPLICATION SCRIPTS ==================== -->
+  <script>
+    'use strict';
+
+    /* =========================================================================
+     * 1. AppConfig & GeoRussia
+     * ========================================================================= */
+    const AppConfig = {
+      VERSION: '3.1.0',
+      ADMIN_PIN: '7777',
+      AGRO_CATEGORIES: [
+        { id: 'machinery', name: 'Сельхозтехника', short: 'Техника', color: '#0F3D2E' },
+        { id: 'grain', name: 'Зерно и урожай', short: 'Зерно', color: '#8A6314' },
+        { id: 'seeds', name: 'Семена и удобрения', short: 'Семена', color: '#164A33' },
+        { id: 'parts', name: 'Запчасти', short: 'Запчасти', color: '#2C3E50' },
+        { id: 'agronomists', name: 'Агрономы', short: 'Агрономы', color: '#145A32' },
+        { id: 'services', name: 'Услуги', short: 'Услуги', color: '#1F618D' },
+        { id: 'livestock', name: 'Животноводство', short: 'Животные', color: '#6E4720' },
+        { id: 'land', name: 'Земля и фермы', short: 'Земля', color: '#2E5A36' },
+        { id: 'logistics', name: 'Перевозки', short: 'Перевозки', color: '#34495E' },
+        { id: 'jobs', name: 'Работа', short: 'Работа', color: '#0F3D2E' }
+      ],
+      LIVESTOCK_SPECIES: [
+        { id: 'cattle', name: 'КРС', emoji: '🐄', color: '#5D3A1A' },
+        { id: 'sheep', name: 'Овцы', emoji: '🐑', color: '#4A5D23' },
+        { id: 'goats', name: 'Козы', emoji: '🐐', color: '#6B5B3E' },
+        { id: 'pigs', name: 'Свиньи', emoji: '🐖', color: '#8C4A4A' },
+        { id: 'poultry', name: 'Птица', emoji: '🐓', color: '#9A6324' },
+        { id: 'horses', name: 'Лошади', emoji: '🐎', color: '#4E342E' },
+        { id: 'rabbits', name: 'Кролики', emoji: '🐇', color: '#546E7A' },
+        { id: 'other', name: 'Другие', emoji: '🦌', color: '#2E4053' }
+      ],
+      FEED_TYPES: ['Все', 'Сено', 'Солома', 'Сенаж', 'Силос', 'Комбикорм'],
+      SHOP_CATS: ['Все', 'Доильные аппараты', 'Кормушки', 'Поилки', 'Оборудование и станки', 'Весы и бирки'],
+      VET_SERVICES: ['Вакцинация', 'УЗИ / ИО', 'эВСД Меркурий', 'Чипирование Хорриот', 'Хирургия / Родовспоможение', 'Расчистка копыт'],
+      ROLES: ['Фермер / КФХ', 'Племзавод', 'Продавец техники', 'Ветеринар', 'Перевозчик (скотовоз)', 'Агроном'],
+      QUICK_REPLIES: ['Актуально?', 'Есть эВСД Меркурий?', 'Возможна доставка?', 'Пришлите видео'],
+      SUPABASE_SQL: `-- AGRO MARKET v3.1 Supabase SQL Migration
+create table if not exists listings (
+  id text primary key,
+  module text not null default 'agro', -- 'agro' | 'livestock' | 'feed' | 'transport' | 'shop'
+  category text not null,
+  title text not null,
+  price numeric not null,
+  unit text not null default '₽',
+  region text not null,
+  city text,
+  description text,
+  seller_id text not null,
+  seller_name text not null,
+  phone text,
+  photos jsonb default '[]'::jsonb,
+  video_url text,
+  vip boolean default false,
+  verified boolean default false,
+  vet_verified boolean default false,
+  status text default 'active',
+  created_at timestamptz default now()
+);
+
+create table if not exists livestock_details (
+  listing_id text primary key references listings(id) on delete cascade,
+  species text not null,
+  breed text,
+  age_months integer,
+  gender text,
+  quantity integer default 1,
+  avg_weight_kg numeric,
+  pricing_type text default 'head', -- 'head' | 'lot' | 'kg'
+  mercury_vsd boolean default false,
+  mercury_site text,
+  horriot_id text,
+  horriot_type text,
+  pedigree boolean default false,
+  vaccinated boolean default false,
+  vet_form text
+);
+
+create table if not exists vet_bookings (
+  id text primary key,
+  vet_id text not null,
+  vet_name text not null,
+  user_id text not null,
+  service text not null,
+  species text not null,
+  head_count integer default 1,
+  booking_date text,
+  region text,
+  urgency text default 'Планово',
+  comment text,
+  status text default 'Подтверждена',
+  created_at timestamptz default now()
+);
+
+create table if not exists transport_requests (
+  id text primary key,
+  carrier_id text not null,
+  carrier_name text not null,
+  user_id text not null,
+  route_from text not null,
+  route_to text not null,
+  species text not null,
+  head_count integer default 1,
+  trip_date text,
+  mercury_ready boolean default true,
+  est_price numeric,
+  status text default 'В работе',
+  created_at timestamptz default now()
+);`
+    };
+
+    const GeoRussia = {
+      DISTRICTS: [
+        { code: 'ЮФО', name: 'Южный ФО', regions: ['Краснодарский край', 'Ростовская область', 'Волгоградская область', 'Астраханская область'] },
+        { code: 'ЦФО', name: 'Центральный ФО', regions: ['Воронежская область', 'Белгородская область', 'Курская область', 'Тамбовская область', 'Липецкая область', 'Московская область'] },
+        { code: 'ПФО', name: 'Приволжский ФО', regions: ['Республика Татарстан', 'Республика Башкортостан', 'Самарская область', 'Саратовская область', 'Оренбургская область'] },
+        { code: 'СКФО', name: 'Северо-Кавказский ФО', regions: ['Ставропольский край', 'Республика Дагестан', 'Карачаево-Черкесия'] },
+        { code: 'СФО', name: 'Сибирский ФО', regions: ['Алтайский край', 'Новосибирская область', 'Омская область', 'Красноярский край'] },
+        { code: 'УФО', name: 'Уральский ФО', regions: ['Свердловская область', 'Тюменская область', 'Челябинская область'] },
+        { code: 'СЗФО', name: 'Северо-Западный ФО', regions: ['Ленинградская область', 'Калининградская область'] },
+        { code: 'ДФО', name: 'Дальневосточный ФО', regions: ['Амурская область', 'Приморский край'] }
+      ],
+      CIS: ['Казахстан', 'Беларусь'],
+      allRegions() { return ['Вся Россия', ...this.DISTRICTS.flatMap(d => d.regions), ...this.CIS]; }
+    };
+
+    /* =========================================================================
+     * 2. SupabaseService (REST API + Seamless LocalStorage Fallback)
+     * ========================================================================= */
+    const SupabaseService = {
+      DB_KEY: 'agro_market_v31_db',
+      CFG_KEY: 'agro_market_v31_supa_cfg',
+      config: null,
+      data: null,
+      connected: false,
+
+      makeSVG(bg, emoji, title, badge) {
+        const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 250" width="400" height="250"><defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stop-color="${bg}"/><stop offset="100%" stop-color="#0B271D"/></linearGradient></defs><rect width="400" height="250" fill="url(#g)"/><circle cx="345" cy="40" r="85" fill="#E5C158" fill-opacity="0.14"/><text x="200" y="122" text-anchor="middle" font-size="68">${emoji}</text><rect x="16" y="186" width="368" height="46" rx="12" fill="#081C15" fill-opacity="0.72"/><text x="30" y="214" fill="#F7F4EC" font-family="Arial,sans-serif" font-size="14" font-weight="700">${title}</text><text x="370" y="214" text-anchor="end" fill="#E5C158" font-family="Arial,sans-serif" font-size="12" font-weight="700">${badge}</text></svg>`;
+        return 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg);
+      },
+
+      getSeedData() {
+        const now = Date.now();
+        return {
+          users: [
+            { id: 'u_s1', name: 'Племзавод «Кубань-Голштин»', role: 'Племзавод', region: 'Краснодарский край', phone: '+7 (918) 442-19-80', verified: true, pro: true, rating: 5.0, reviewsCount: 2 },
+            { id: 'u_s2', name: 'КФХ «Степной Овцевод»', role: 'Фермер / КФХ', region: 'Ставропольский край', phone: '+7 (962) 400-88-12', verified: true, pro: false, rating: 4.9, reviewsCount: 1 },
+            { id: 'u_s3', name: 'ООО «АгроТехЮг»', role: 'Продавец техники', region: 'Ростовская область', phone: '+7 (928) 115-77-04', verified: true, pro: true, rating: 4.8, reviewsCount: 1 }
+          ],
+          listings: [
+            // LIVESTOCK ANIMALS
+            { id: 'ls_1', module: 'livestock', category: 'livestock', title: 'Нетели Голштинской породы (племенные, 30 голов)', price: 185000, unit: '₽/гол', region: 'Краснодарский край', city: 'Тимашевск', description: 'Высокоудойная линия (9500+ кг/лактация). Полный пакет племсвидетельств, эВСД Меркурий, бирки Хорриот.', sellerId: 'u_s1', sellerName: 'Племзавод «Кубань-Голштин»', phone: '+7 (918) 442-19-80', vip: true, verified: true, vetVerified: true, status: 'active', createdAt: now - 1800000, photos: [this.makeSVG('#5D3A1A', '🐄', 'Голштинская (30 гол)', 'Плем / Меркурий')], videoUrl: 'https://interactive-examples.mdn.mozilla.net/media/cc0-videos/flower.mp4', livestock: { species: 'cattle', breed: 'Голштинская', ageMonths: 20, gender: 'Тёлка/Нетель', quantity: 30, avgWeightKg: 480, pricingType: 'head', mercuryVsd: true, mercurySite: 'RU-23-0049182', horriotId: 'RU00239918442', horriotType: 'Ушная бирка + чип', pedigree: true, vaccinated: true, vetForm: 'Форма №1' } },
+            { id: 'ls_2', module: 'livestock', category: 'livestock', title: 'Бычки Абердин-Ангус на откорм, 50 голов', price: 320, unit: '₽/кг', region: 'Воронежская область', city: 'Бобров', description: 'Чистопородные бычки мясного направления, средний вес 280 кг. Карантин пройден, погрузка в скотовоз.', sellerId: 'u_s1', sellerName: 'Племзавод «Кубань-Голштин»', phone: '+7 (918) 442-19-80', vip: true, verified: true, vetVerified: true, status: 'active', createdAt: now - 3600000, photos: [this.makeSVG('#3E2723', '🐂', 'Абердин-Ангус (50 гол)', '320 ₽/кг ж.в.')], videoUrl: '', livestock: { species: 'cattle', breed: 'Абердин-Ангус', ageMonths: 10, gender: 'Бычок', quantity: 50, avgWeightKg: 280, pricingType: 'kg', mercuryVsd: true, mercurySite: 'RU-36-0092110', horriotId: 'RU00361109281', horriotType: 'Ушная бирка', pedigree: false, vaccinated: true, vetForm: 'Форма №1' } },
+            { id: 'ls_3', module: 'livestock', category: 'livestock', title: 'Овцы породы Дорпер и Эдильбай (отара 120 голов)', price: 18500, unit: '₽/гол', region: 'Ставропольский край', city: 'Ипатово', description: 'Здоровые ярки и баранчики, привиты от бруцеллеза и сибирской язвы. Оформление через ФГИС Меркурий.', sellerId: 'u_s2', sellerName: 'КФХ «Степной Овцевод»', phone: '+7 (962) 400-88-12', vip: false, verified: true, vetVerified: true, status: 'active', createdAt: now - 5400000, photos: [this.makeSVG('#4A5D23', '🐑', 'Дорпер / Эдильбай', '120 голов')], videoUrl: '', livestock: { species: 'sheep', breed: 'Эдильбай / Дорпер', ageMonths: 8, gender: 'Смешанная партия', quantity: 120, avgWeightKg: 46, pricingType: 'head', mercuryVsd: true, mercurySite: 'RU-26-0088122', horriotId: 'RU00267781900', horriotType: 'Бирка', pedigree: true, vaccinated: true, vetForm: 'Форма №1' } },
+            { id: 'ls_4', module: 'livestock', category: 'livestock', title: 'Козы Зааненской породы дойные (удой 4.5 л)', price: 24000, unit: '₽/гол', region: 'Республика Татарстан', city: 'Казань', description: 'Второй окот, спокойные, приучены к доильному аппарату. Справка ф.4, чипированы в Хорриот.', sellerId: 'u_s2', sellerName: 'КФХ «Степной Овцевод»', phone: '+7 (962) 400-88-12', vip: false, verified: true, vetVerified: true, status: 'active', createdAt: now - 7200000, photos: [this.makeSVG('#6B5B3E', '🐐', 'Козы Зааненские', 'Удой 4.5 л/сут')], videoUrl: '', livestock: { species: 'goats', breed: 'Зааненская', ageMonths: 24, gender: 'Самка', quantity: 15, avgWeightKg: 58, pricingType: 'head', mercuryVsd: true, mercurySite: 'RU-16-0041201', horriotId: 'RU00168890123', horriotType: 'Микрочип', pedigree: false, vaccinated: true, vetForm: 'Форма №4' } },
+            { id: 'ls_5', module: 'livestock', category: 'livestock', title: 'Поросята Ландрас × Дюрок (200 голов, компартмент IV)', price: 1180000, unit: '₽/партия', region: 'Белгородская область', city: 'Старый Оскол', description: 'Отъёмыши 25 кг, высокий среднесуточный привес. IV компартмент биобезопасности.', sellerId: 'u_s1', sellerName: 'Племзавод «Кубань-Голштин»', phone: '+7 (918) 442-19-80', vip: false, verified: true, vetVerified: true, status: 'active', createdAt: now - 9000000, photos: [this.makeSVG('#8C4A4A', '🐖', 'Ландрас × Дюрок', '200 гол / Комп. IV')], videoUrl: '', livestock: { species: 'pigs', breed: 'Ландрас × Дюрок', ageMonths: 3, gender: 'Смешанная партия', quantity: 200, avgWeightKg: 25, pricingType: 'lot', mercuryVsd: true, mercurySite: 'RU-31-0077100', horriotId: 'RU00315540012', horriotType: 'Групповой УНСМ', pedigree: true, vaccinated: true, vetForm: 'Форма №1' } },
+            { id: 'ls_6', module: 'livestock', category: 'livestock', title: 'Куры-несушки Хайсекс Браун (1000 голов, 120 дн.)', price: 460, unit: '₽/гол', region: 'Ростовская область', city: 'Азов', description: 'Молодка перед яйцекладкой, полный курс вакцинаций, доставка спецтранспортом.', sellerId: 'u_s3', sellerName: 'ООО «АгроТехЮг»', phone: '+7 (928) 115-77-04', vip: false, verified: true, vetVerified: true, status: 'active', createdAt: now - 11000000, photos: [this.makeSVG('#9A6324', '🐓', 'Хайсекс Браун', '1000 голов')], videoUrl: '', livestock: { species: 'poultry', breed: 'Хайсекс Браун', ageMonths: 4, gender: 'Самка', quantity: 1000, avgWeightKg: 1.6, pricingType: 'head', mercuryVsd: true, mercurySite: 'RU-61-0033211', horriotId: 'RU00610099112', horriotType: 'Групповой УНСМ', pedigree: false, vaccinated: true, vetForm: 'Форма №1' } },
+            // AGRO LISTINGS (Preserved)
+            { id: 'ag_1', module: 'agro', category: 'machinery', title: 'Комбайн Rostselmash Acros 595 Plus, 2021 г.', price: 13800000, unit: '₽', region: 'Краснодарский край', city: 'Краснодар', description: 'Наработка 1650 м/ч, жатка 7м, дилерское ТО, лизинг/НДС.', sellerId: 'u_s3', sellerName: 'ООО «АгроТехЮг»', phone: '+7 (928) 115-77-04', vip: true, verified: true, status: 'active', createdAt: now - 15000000, photos: [this.makeSVG('#0F3D2E', '🚜', 'Acros 595 Plus', '2021 г.в.')] },
+            { id: 'ag_2', module: 'agro', category: 'grain', title: 'Пшеница озимая 3 класс, 500 т (клейковина 25%)', price: 16900, unit: '₽/т', region: 'Ростовская область', city: 'Ростов-на-Дону', description: 'Протеин 13.5%, натура 785 г/л, элеватор, НДС 10%.', sellerId: 'u_s3', sellerName: 'ООО «АгроТехЮг»', phone: '+7 (928) 115-77-04', vip: true, verified: true, status: 'active', createdAt: now - 18000000, photos: [this.makeSVG('#8A6314', '🌾', 'Пшеница 3 класс', '500 т')] },
+            { id: 'ag_3', module: 'agro', category: 'seeds', title: 'Карбамид марка Б оптом (биг-бэг 1000 кг)', price: 31500, unit: '₽/т', region: 'Республика Татарстан', city: 'Казань', description: 'Азот 46.2%, отгрузка от 20 тонн с сертификатами.', sellerId: 'u_s3', sellerName: 'ООО «АгроТехЮг»', phone: '+7 (928) 115-77-04', vip: false, verified: true, status: 'active', createdAt: now - 22000000, photos: [this.makeSVG('#164A33', '🌱', 'Карбамид Б', '46.2% N')] },
+            { id: 'ag_4', module: 'agro', category: 'land', title: 'Земля сельхозназначения 250 га (чернозем)', price: 160000, unit: '₽/га', region: 'Тамбовская область', city: 'Тамбов', description: 'Единый массив в собственности, асфальт, рядом элеватор.', sellerId: 'u_s3', sellerName: 'ООО «АгроТехЮг»', phone: '+7 (928) 115-77-04', vip: false, verified: true, status: 'active', createdAt: now - 26000000, photos: [this.makeSVG('#2E5A36', '🗺️', 'Чернозем 250 га', 'Собственность')] }
+          ],
+          feedOffers: [
+            { id: 'fd_1', type: 'Сено', name: 'Сено люцерны (1-й укос, зеленое)', region: 'Краснодарский край', pack: 'Рулон 350 кг', pricePerTon: 12500, priceUnit: 4375, unitLabel: '₽/рул', protein: 16.5, moisture: 13.0, minLot: '10 т', delivery: true, sellerId: 'u_s1', sellerName: 'АгроКорм Кубань' },
+            { id: 'fd_2', type: 'Сено', name: 'Сено луговое разнотравье', region: 'Воронежская область', pack: 'Тюк 20 кг', pricePerTon: 9800, priceUnit: 196, unitLabel: '₽/тюк', protein: 10.2, moisture: 14.5, minLot: '5 т', delivery: true, sellerId: 'u_s2', sellerName: 'КФХ «Луговое»' },
+            { id: 'fd_3', type: 'Солома', name: 'Солома пшеничная сухая (подстилка/корм)', region: 'Ростовская область', pack: 'Рулон 250 кг', pricePerTon: 4800, priceUnit: 1200, unitLabel: '₽/рул', protein: 3.8, moisture: 11.5, minLot: '15 т', delivery: true, sellerId: 'u_s3', sellerName: 'ДонАгроКорм' },
+            { id: 'fd_4', type: 'Сенаж', name: 'Сенаж люцерновый в стретч-пленке', region: 'Республика Татарстан', pack: 'Рулон 700 кг', pricePerTon: 8900, priceUnit: 6230, unitLabel: '₽/рул', protein: 15.8, moisture: 48.0, minLot: '20 т', delivery: false, sellerId: 'u_s1', sellerName: 'ТатКормСервис' },
+            { id: 'fd_5', type: 'Силос', name: 'Силос кукурузный с початком (лаборатория)', region: 'Белгородская область', pack: 'Навал / биг-бэг', pricePerTon: 6200, priceUnit: 6200, unitLabel: '₽/т', protein: 8.9, moisture: 64.0, minLot: '20 т', delivery: true, sellerId: 'u_s3', sellerName: 'БелСилос' },
+            { id: 'fd_6', type: 'Комбикорм', name: 'Комбикорм КК-65 для откорма КРС (гранула)', region: 'Самарская область', pack: 'Мешок 40 кг', pricePerTon: 23400, priceUnit: 936, unitLabel: '₽/меш', protein: 17.5, moisture: 12.0, minLot: '3 т', delivery: true, sellerId: 'u_s1', sellerName: 'ВолгаКомбикорм' },
+            { id: 'fd_7', type: 'Комбикорм', name: 'Комбикорм ПК-1 для кур-несушек', region: 'Московская область', pack: 'Мешок 40 кг', pricePerTon: 27900, priceUnit: 1116, unitLabel: '₽/меш', protein: 18.2, moisture: 11.8, minLot: '2 т', delivery: true, sellerId: 'u_s2', sellerName: 'Подмосковный КЗ' }
+          ],
+          vets: [
+            { id: 'vet_1', name: 'Д-р Андрей Викторович Белов', clinic: 'Мобильная ВетСлужба ЮГ', region: 'Краснодарский край', experience: 16, license: 'Лиц. №23-В-00491', species: ['КРС', 'МРС', 'Лошади'], services: [{ name: 'УЗИ / ИО (стельность)', price: 2500 }, { name: 'Вакцинация стада', price: 3500 }, { name: 'эВСД Меркурий + Хорриот', price: 2000 }], basePrice: 2000, emergency247: true, verified: true, rating: 5.0, reviewsCount: 2 },
+            { id: 'vet_2', name: 'Екатерина Олеговна Савина', clinic: 'ВетЭксперт ЦФО', region: 'Воронежская область', experience: 12, license: 'Лиц. №36-В-01182', species: ['КРС', 'Свиньи', 'Птица'], services: [{ name: 'Хирургия / Родовспоможение', price: 5500 }, { name: 'Чипирование Хорриот', price: 1800 }, { name: 'Вакцинация', price: 3000 }], basePrice: 1800, emergency247: true, verified: true, rating: 4.9, reviewsCount: 1 },
+            { id: 'vet_3', name: 'Руслан Маратович Хакимов', clinic: 'ОртоВет Поволжье', region: 'Республика Татарстан', experience: 14, license: 'Лиц. №16-В-00834', species: ['КРС', 'МРС'], services: [{ name: 'Расчистка копыт (станок)', price: 1200 }, { name: 'эВСД Меркурий', price: 1500 }, { name: 'УЗИ / ИО', price: 2200 }], basePrice: 1200, emergency247: false, verified: true, rating: 4.9, reviewsCount: 1 }
+          ],
+          carriers: [
+            { id: 'tr_1', name: 'ООО «ЮгСкотовозТранс»', truck: 'MAN TGX 3-ярусный скотовоз', decks: 3, maxHeads: '36 КРС / 180 МРС', maxTons: 22, region: 'Краснодарский край', priceKm: 135, minTrip: 25000, ventilation: true, drinkers: true, disinfectionAct: true, mercurySupport: true, verified: true, rating: 5.0, reviewsCount: 1 },
+            { id: 'tr_2', name: 'ИП Смирнов А.В.', truck: 'КамАЗ 65115 скотовоз 2 яруса', decks: 2, maxHeads: '18 КРС / 90 МРС', maxTons: 14, region: 'Воронежская область', priceKm: 110, minTrip: 18000, ventilation: true, drinkers: true, disinfectionAct: true, mercurySupport: true, verified: true, rating: 4.9, reviewsCount: 1 },
+            { id: 'tr_3', name: 'ФермаЛогистик Экспресс', truck: 'ГАЗель NEXT (мини-скотовоз)', decks: 1, maxHeads: '3 КРС / 20 МРС', maxTons: 2.5, region: 'Московская область', priceKm: 65, minTrip: 8500, ventilation: true, drinkers: false, disinfectionAct: true, mercurySupport: true, verified: true, rating: 4.8, reviewsCount: 1 }
+          ],
+          shopProducts: [
+            { id: 'sh_1', cat: 'Доильные аппараты', name: 'Доильный аппарат АИД-1 «Буренка» (масляный, нерж.)', price: 32900, stock: 'В наличии', specs: '220В • 10 коров/час • Бидон 22 л', emoji: '🥛', sellerId: 'u_s3', sellerName: 'АгроСнаб Ферма' },
+            { id: 'sh_2', cat: 'Поилки', name: 'Поилка групповая с подогревом 24В (до -30°C)', price: 18400, stock: 'В наличии', specs: 'Нержавейка • На 25 голов КРС', emoji: '💧', sellerId: 'u_s3', sellerName: 'АгроСнаб Ферма' },
+            { id: 'sh_3', cat: 'Кормушки', name: 'Кормушка бункерная для свиней (нерж., 120 кг)', price: 14900, stock: 'В наличии', specs: 'На 25–30 голов • Дозатор корма', emoji: '🥣', sellerId: 'u_s3', sellerName: 'АгроСнаб Ферма' },
+            { id: 'sh_4', cat: 'Весы и бирки', name: 'Весы электронные платформенные для КРС 2000 кг', price: 74500, stock: 'В наличии', specs: 'Ограждение • Режим стабилизации веса', emoji: '⚖️', sellerId: 'u_s3', sellerName: 'АгроСнаб Ферма' },
+            { id: 'sh_5', cat: 'Весы и бирки', name: 'Комплект ушных бирок Хорриот (100 шт) + щипцы', price: 4800, stock: 'В наличии', specs: 'Лазерная печать УНСМ • ГОСТ РФ', emoji: '🏷️', sellerId: 'u_s1', sellerName: 'БиркаПро РФ' },
+            { id: 'sh_6', cat: 'Оборудование и станки', name: 'Станок фиксации КРС для ветобработки и копыт', price: 119000, stock: 'Под заказ 3 дн.', specs: 'Оцинкованная сталь • Шейный зажим', emoji: '🛠️', sellerId: 'u_s3', sellerName: 'АгроСнаб Ферма' }
+          ],
+          agronomists: [
+            { id: 'agr_1', name: 'Игорь Николаевич Ковалев', specialty: 'Защита растений', region: 'Краснодарский край', experience: 18, price: 4500, rating: 5.0, reviewsCount: 2, verified: true, bio: 'Интегрированная защита зерновых и масличных, снижение затрат на СЗР до 20%.' },
+            { id: 'agr_2', name: 'Елена Сергеевна Морозова', specialty: 'Зерновые', region: 'Ростовская область', experience: 14, price: 3800, rating: 4.9, reviewsCount: 1, verified: true, bio: 'Техкарты под озимую пшеницу, диагностика болезней по фото и расчет подкормок.' }
+          ],
+          cart: [],
+          orders: [],
+          vetBookings: [],
+          transportRequests: [],
+          agroBookings: [],
+          chats: [
+            { id: 'chat_u_s1', partnerId: 'u_s1', partnerName: 'Племзавод «Кубань-Голштин»', contextTitle: 'Нетели Голштинской породы (30 голов)', unread: 1, updatedAt: now - 900000, messages: [{ from: 'partner', text: 'Здравствуйте! Нетели прошли карантин, эВСД Меркурий и племсвидетельства готовы.', time: '11:20' }] }
+          ],
+          reviews: [
+            { id: 'rev_1', targetId: 'u_s1', authorName: 'КФХ «Заря»', rating: 5, text: 'Брали 20 нетелей, все документы в Меркурии оформили за час. Отличный скот!', date: '3 дня назад' },
+            { id: 'rev_2', targetId: 'vet_1', authorName: 'Сергей М.', rating: 5, text: 'Андрей Викторович оперативно приехал на родовспоможение ночью, спас корову и теленка.', date: '5 дней назад' }
+          ],
+          complaints: [],
+          notifications: [
+            { id: 'n_1', title: 'LIVESTOCK MARKET v3.1 запущен!', text: 'Доступны Биржа кормов, Ветеринарный маркет, Скотовозы, Магазин оборудования и учёт ФГИС Меркурий/Хорриот.', time: 'Сегодня', read: false }
+          ],
+          favorites: ['ls_1', 'ag_1']
+        };
+      },
+
+      async init() {
+        try {
+          const raw = localStorage.getItem(this.DB_KEY);
+          this.data = raw ? JSON.parse(raw) : this.getSeedData();
+          if (!raw) this.persist();
+        } catch (e) { this.data = this.getSeedData(); }
+
+        try {
+          const cfg = localStorage.getItem(this.CFG_KEY);
+          if (cfg) {
+            this.config = JSON.parse(cfg);
+            if (this.config?.url && this.config?.key) this.connected = true;
+          }
+        } catch (e) {}
+      },
+
+      persist() {
+        try { localStorage.setItem(this.DB_KEY, JSON.stringify(this.data)); }
+        catch (e) { App.toast('Память браузера заполнена', 'error'); }
+      },
+
+      get(col) { return this.data[col] || []; },
+      set(col, val) { this.data[col] = val; this.persist(); },
+      push(col, item) {
+        if (!this.data[col]) this.data[col] = [];
+        this.data[col].unshift(item);
+        this.persist();
+      },
+      addNotif(title, text) {
+        this.push('notifications', { id: 'n_' + Date.now(), title, text, time: 'Только что', read: false });
+      },
+
+      async restRequest(table, method = 'GET', body = null) {
+        if (!this.config?.url || !this.config?.key) return null;
+        const base = this.config.url.replace(/\/$/, '');
+        const res = await fetch(`${base}/rest/v1/${table}`, {
+          method,
+          headers: {
+            'apikey': this.config.key,
+            'Authorization': `Bearer ${this.config.key}`,
+            'Content-Type': 'application/json',
+            'Prefer': 'resolution=merge-duplicates,return=minimal'
+          },
+          body: body ? JSON.stringify(body) : null
+        });
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+        return true;
+      },
+
+      async syncListing(ad) {
+        if (!this.connected) return;
+        try {
+          await this.restRequest('listings', 'POST', {
+            id: ad.id, module: ad.module || 'agro', category: ad.category, title: ad.title,
+            price: ad.price, unit: ad.unit, region: ad.region, city: ad.city || '',
+            description: ad.description || '', seller_id: ad.sellerId, seller_name: ad.sellerName,
+            phone: ad.phone || '', photos: ad.photos || [], video_url: ad.videoUrl || '',
+            vip: Boolean(ad.vip), verified: Boolean(ad.verified), vet_verified: Boolean(ad.vetVerified), status: ad.status
+          });
+          if (ad.livestock) {
+            const l = ad.livestock;
+            await this.restRequest('livestock_details', 'POST', {
+              listing_id: ad.id, species: l.species, breed: l.breed, age_months: Number(l.ageMonths) || 0,
+              gender: l.gender, quantity: Number(l.quantity) || 1, avg_weight_kg: Number(l.avgWeightKg) || 0,
+              pricing_type: l.pricingType, mercury_vsd: Boolean(l.mercuryVsd), mercury_site: l.mercurySite || '',
+              horriot_id: l.horriotId || '', horriot_type: l.horriotType || '', pedigree: Boolean(l.pedigree),
+              vaccinated: Boolean(l.vaccinated), vet_form: l.vetForm || ''
+            });
+          }
+        } catch (e) { console.warn('Supabase sync skipped:', e.message); }
+      }
+    };
+
+    /* =========================================================================
+     * 3. TelegramAuthService & MediaService
+     * ========================================================================= */
+    const TelegramAuthService = {
+      KEY: 'agro_market_v31_user',
+      tg: null,
+      user: null,
+
+      init() {
+        try {
+          if (window.Telegram?.WebApp) {
+            this.tg = window.Telegram.WebApp;
+            this.tg.ready();
+            this.tg.expand();
+            this.tg.setHeaderColor?.('#0F3D2E');
+            this.tg.setBackgroundColor?.('#F7F4EC');
+          }
+        } catch (e) {}
+
+        const saved = localStorage.getItem(this.KEY);
+        if (saved) { this.user = JSON.parse(saved); return; }
+        const tgu = this.tg?.initDataUnsafe?.user;
+        this.user = {
+          id: tgu ? 'tg_' + tgu.id : 'u_me_1',
+          name: tgu ? [tgu.first_name, tgu.last_name].filter(Boolean).join(' ') : 'Алексей Громов',
+          username: tgu?.username ? '@' + tgu.username : '@gromov_agro',
+          role: 'Фермер / КФХ',
+          region: 'Краснодарский край',
+          phone: '+7 (918) 555-20-30',
+          company: 'КФХ «Золотая Нива»',
+          verified: Boolean(tgu),
+          pro: false
+        };
+        this.save(this.user);
+      },
+
+      save(u) {
+        this.user = u;
+        localStorage.setItem(this.KEY, JSON.stringify(u));
+      },
+
+      haptic(type = 'light') {
+        try {
+          if (this.tg?.HapticFeedback) {
+            if (['success', 'warning', 'error'].includes(type)) this.tg.HapticFeedback.notificationOccurred(type);
+            else this.tg.HapticFeedback.impactOccurred(type);
+          }
+        } catch (e) {}
+      }
+    };
+
+    const MediaService = {
+      compress(file, maxDim = 760, quality = 0.72) {
+        return new Promise((resolve, reject) => {
+          const r = new FileReader();
+          r.onload = (e) => {
+            const img = new Image();
+            img.onload = () => {
+              const c = document.createElement('canvas');
+              let w = img.width, h = img.height;
+              if (w > h && w > maxDim) { h = Math.round(h * maxDim / w); w = maxDim; }
+              else if (h > maxDim) { w = Math.round(w * maxDim / h); h = maxDim; }
+              c.width = w; c.height = h;
+              c.getContext('2d').drawImage(img, 0, 0, w, h);
+              resolve(c.toDataURL('image/jpeg', quality));
+            };
+            img.onerror = reject;
+            img.src = e.target.result;
+          };
+          r.onerror = reject;
+          r.readAsDataURL(file);
+        });
+      },
+      async processPhotos(fileList, existing = [], max = 5) {
+        const res = [...existing];
+        for (const f of Array.from(fileList || []).slice(0, max - existing.length)) {
+          try { res.push(await this.compress(f)); } catch (e) {}
+        }
+        return res;
+      }
+    };
+
+    /* =========================================================================
+     * 4. HomeModule (AGRO MARKET Home, Search, Grain Exchange, Russia Map)
+     * ========================================================================= */
+    const HomeModule = {
+      state: { region: 'Вся Россия', category: 'all', query: '', hub: 'Новороссийск CPT', tons: 100 },
+      GRAIN_RATES: {
+        'Новороссийск CPT': [{ c: 'Пшеница 3 кл.', p: 17450, d: '+2.5%' }, { c: 'Пшеница 4 кл.', p: 16600, d: '+1.8%' }, { c: 'Ячмень', p: 14200, d: '+0.9%' }, { c: 'Подсолнечник', p: 41400, d: '+3.1%' }],
+        'Ростов-на-Дону': [{ c: 'Пшеница 3 кл.', p: 16300, d: '+2.0%' }, { c: 'Пшеница 4 кл.', p: 15500, d: '+1.5%' }, { c: 'Ячмень', p: 13300, d: '+0.5%' }, { c: 'Подсолнечник', p: 40100, d: '+2.7%' }],
+        'Воронеж (ЦФО)': [{ c: 'Пшеница 3 кл.', p: 15100, d: '+1.4%' }, { c: 'Пшеница 4 кл.', p: 14200, d: '+1.0%' }, { c: 'Кукуруза', p: 13600, d: '+0.4%' }, { c: 'Подсолнечник', p: 39200, d: '+2.4%' }]
+      },
+
+      render() {
+        const s = this.state;
+        const q = s.query.trim().toLowerCase();
+        const favs = SupabaseService.get('favorites');
+        const list = SupabaseService.get('listings').filter(a => {
+          if (a.status !== 'active') return false;
+          if (s.region !== 'Вся Россия' && a.region !== s.region) return false;
+          if (s.category !== 'all' && a.category !== s.category) return false;
+          if (q && !`${a.title} ${a.region} ${a.description || ''} ${a.livestock?.breed || ''}`.toLowerCase().includes(q)) return false;
+          return true;
+        }).sort((a, b) => (b.vip ? 1 : 0) - (a.vip ? 1 : 0) || b.createdAt - a.createdAt);
+
+        return `
+          <!-- Search -->
+          <div class="relative mb-3">
+            <svg class="w-4 h-4 text-agro-muted absolute left-3.5 top-1/2 -translate-y-1/2" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+            <input type="search" value="${App.esc(s.query)}" oninput="HomeModule.onSearch(this.value)" placeholder="Поиск техники, скота, кормов по РФ..." class="w-full h-11 pl-10 pr-3 rounded-2xl bg-white border border-agro-border shadow-sm focus:outline-none focus:border-agro-gold" />
+          </div>
+
+          <!-- Quick Access Tiles (8 Modules) -->
+          <div class="grid grid-cols-4 gap-2 mb-3.5">
+            <button onclick="App.openLivestock('animals')" class="p-2.5 rounded-2xl agro-gradient text-white text-center shadow-sm active:scale-95 transition">
+              <div class="text-xl">🐄</div><div class="text-[10px] font-bold mt-0.5 leading-tight">Скот</div>
+            </button>
+            <button onclick="App.openLivestock('feed')" class="p-2.5 rounded-2xl bg-white border border-agro-gold/60 text-agro-dark text-center shadow-sm active:scale-95 transition">
+              <div class="text-xl">🌾</div><div class="text-[10px] font-bold mt-0.5 leading-tight">Биржа кормов</div>
+            </button>
+            <button onclick="App.openLivestock('vet')" class="p-2.5 rounded-2xl bg-white border border-agro-border text-agro-dark text-center shadow-sm active:scale-95 transition">
+              <div class="text-xl">🩺</div><div class="text-[10px] font-bold mt-0.5 leading-tight">Ветмаркет</div>
+            </button>
+            <button onclick="App.openLivestock('transport')" class="p-2.5 rounded-2xl bg-white border border-agro-border text-agro-dark text-center shadow-sm active:scale-95 transition">
+              <div class="text-xl">🚛</div><div class="text-[10px] font-bold mt-0.5 leading-tight">Скотовозы</div>
+            </button>
+            <button onclick="App.openLivestock('shop')" class="p-2.5 rounded-2xl bg-white border border-agro-border text-agro-dark text-center shadow-sm active:scale-95 transition">
+              <div class="text-xl">🛠️</div><div class="text-[10px] font-bold mt-0.5 leading-tight">Магазин</div>
+            </button>
+            <button onclick="AgronomistModule.openModal()" class="p-2.5 rounded-2xl bg-white border border-agro-border text-agro-dark text-center shadow-sm active:scale-95 transition">
+              <div class="text-xl">👨‍🌾</div><div class="text-[10px] font-bold mt-0.5 leading-tight">Агрономы</div>
+            </button>
+            <button onclick="HomeModule.openGrainExchange()" class="p-2.5 rounded-2xl bg-white border border-agro-border text-agro-dark text-center shadow-sm active:scale-95 transition">
+              <div class="text-xl">📈</div><div class="text-[10px] font-bold mt-0.5 leading-tight">Биржа зерна</div>
+            </button>
+            <button onclick="HomeModule.openRegionModal()" class="p-2.5 rounded-2xl bg-white border border-agro-border text-agro-dark text-center shadow-sm active:scale-95 transition">
+              <div class="text-xl">🗺️</div><div class="text-[10px] font-bold mt-0.5 leading-tight">Карта РФ</div>
+            </button>
+          </div>
+
+          <!-- 10 AGRO Categories -->
+          <div class="flex gap-1.5 overflow-x-auto no-scrollbar pb-2 -mx-3.5 px-3.5 mb-3">
+            <button onclick="HomeModule.state.category='all'; App.render()" class="shrink-0 px-3 py-2 rounded-xl text-xs font-bold border ${s.category === 'all' ? 'agro-gradient text-white border-agro-dark' : 'bg-white border-agro-border'}">Все</button>
+            ${AppConfig.AGRO_CATEGORIES.map(c => `
+              <button onclick="HomeModule.state.category='${c.id}'; App.render()" class="shrink-0 px-3 py-2 rounded-xl text-xs font-semibold border ${s.category === c.id ? 'agro-gradient text-white border-agro-dark' : 'bg-white border-agro-border'}">${c.short}</button>
+            `).join('')}
+          </div>
+
+          <div class="flex items-center justify-between mb-2">
+            <h2 class="font-extrabold text-sm text-agro-dark">Объявления <span class="text-agro-muted font-medium">(${list.length})</span></h2>
+            ${(s.category !== 'all' || s.region !== 'Вся Россия' || s.query) ? `<button onclick="HomeModule.state.category='all'; HomeModule.state.region='Вся Россия'; HomeModule.state.query=''; App.render()" class="text-xs font-bold text-agro-gold">Сбросить</button>` : ''}
+          </div>
+
+          <div class="grid grid-cols-2 gap-2.5">
+            ${list.map(ad => this.renderCard(ad, favs.includes(ad.id))).join('')}
+          </div>
+        `;
+      },
+
+      renderCard(ad, isFav) {
+        const photo = ad.photos?.[0] || SupabaseService.makeSVG('#0F3D2E', '🌾', ad.title.slice(0, 16), ad.unit);
+        return `
+          <div onclick="HomeModule.openDetail('${ad.id}')" class="bg-white rounded-2xl overflow-hidden border ${ad.vip ? 'border-agro-gold shadow-md' : 'border-agro-border shadow-sm'} flex flex-col cursor-pointer active:scale-[0.98] transition">
+            <div class="relative aspect-[4/3] bg-agro-dark overflow-hidden">
+              <img src="${photo}" class="w-full h-full object-cover" loading="lazy" />
+              <div class="absolute top-1.5 left-1.5 flex gap-1 flex-wrap">
+                ${ad.vip ? `<span class="px-1.5 py-0.5 rounded bg-agro-gold text-agro-dark text-[9px] font-extrabold">VIP</span>` : ''}
+                ${ad.vetVerified ? `<span class="px-1.5 py-0.5 rounded bg-emerald-900/90 text-emerald-200 text-[9px] font-bold">✓ Вет</span>` : ''}
+                ${ad.videoUrl ? `<span class="px-1.5 py-0.5 rounded bg-black/70 text-white text-[9px] font-bold">▶ Видео</span>` : ''}
+              </div>
+              <button onclick="event.stopPropagation(); App.toggleFav('${ad.id}')" class="absolute top-1.5 right-1.5 w-7 h-7 rounded-full bg-white/90 flex items-center justify-center shadow text-xs">${isFav ? '❤️' : '🤍'}</button>
+            </div>
+            <div class="p-2.5 flex-1 flex flex-col justify-between">
+              <div>
+                <div class="font-extrabold text-[14px] text-agro-dark">${App.fmt(ad.price)} <span class="text-[11px] text-agro-green">${App.esc(ad.unit)}</span></div>
+                <div class="text-xs font-medium line-clamp-2 mt-0.5 leading-snug">${App.esc(ad.title)}</div>
+              </div>
+              <div class="mt-2 pt-1.5 border-t border-agro-cream text-[10px] text-agro-muted truncate">📍 ${App.esc(ad.region)}</div>
+            </div>
+          </div>
+        `;
+      },
+
+      onSearch(val) {
+        this.state.query = val;
+        App.render();
+        const inp = document.querySelector('input[type="search"]');
+        if (inp) { inp.focus(); inp.setSelectionRange(val.length, val.length); }
+      },
+
+      openDetail(id) {
+        const ad = SupabaseService.get('listings').find(x => x.id === id);
+        if (!ad) return;
+        const l = ad.livestock;
+        const rev = ReviewModule.getStats(ad.sellerId);
+        let totalEst = '';
+        if (l) {
+          if (l.pricingType === 'head') totalEst = `Итого за ${l.quantity} гол.: ${App.fmt(ad.price * l.quantity)} ₽`;
+          else if (l.pricingType === 'kg') totalEst = `Итого (~${l.avgWeightKg} кг × ${l.quantity} гол.): ${App.fmt(ad.price * l.avgWeightKg * l.quantity)} ₽`;
+          else totalEst = `Цена за всю партию (${l.quantity} гол.)`;
+        }
+
+        App.showModal(`
+          <div class="px-4 py-3 bg-white border-b border-agro-border flex items-center justify-between shrink-0">
+            <span class="text-xs font-bold text-agro-muted">${l ? 'LIVESTOCK MARKET' : 'AGRO MARKET'}</span>
+            <button onclick="App.closeModal()" class="w-8 h-8 rounded-full bg-agro-cream font-bold">✕</button>
+          </div>
+          <div class="overflow-y-auto flex-1 pb-4">
+            <img src="${ad.photos[0]}" class="w-full aspect-[16/10] object-cover bg-agro-dark" />
+            ${ad.videoUrl ? `
+              <div class="p-3 bg-agro-dark text-white">
+                <div class="text-[11px] font-bold text-agro-goldLight mb-1.5">▶ Видео-осмотр животных</div>
+                <video src="${App.esc(ad.videoUrl)}" controls playsinline class="w-full rounded-xl max-h-48 bg-black"></video>
+              </div>
+            ` : ''}
+
+            <div class="p-4 space-y-3">
+              <div>
+                <div class="text-2xl font-extrabold text-agro-dark">${App.fmt(ad.price)} <span class="text-base text-agro-green">${App.esc(ad.unit)}</span></div>
+                ${totalEst ? `<div class="text-xs font-bold text-agro-gold mt-0.5">${totalEst}</div>` : ''}
+                <h2 class="font-bold text-base mt-1">${App.esc(ad.title)}</h2>
+                <div class="text-xs text-agro-muted mt-0.5">📍 ${App.esc(ad.region)}${ad.city ? ', ' + App.esc(ad.city) : ''}</div>
+              </div>
+
+              ${l ? `
+                <div class="grid grid-cols-2 gap-2 bg-white p-3 rounded-2xl border border-agro-border text-xs">
+                  <div><span class="text-agro-muted">Порода:</span> <b>${App.esc(l.breed)}</b></div>
+                  <div><span class="text-agro-muted">Возраст:</span> <b>${l.ageMonths} мес.</b></div>
+                  <div><span class="text-agro-muted">Пол:</span> <b>${App.esc(l.gender)}</b></div>
+                  <div><span class="text-agro-muted">Кол-во:</span> <b>${l.quantity} гол.</b></div>
+                  <div><span class="text-agro-muted">Ср. вес:</span> <b>${l.avgWeightKg} кг</b></div>
+                  <div><span class="text-agro-muted">Справка:</span> <b>${App.esc(l.vetForm || '—')}</b></div>
+                </div>
+                <div class="bg-emerald-950/5 border border-emerald-900/20 p-3 rounded-2xl space-y-1 text-xs">
+                  <div class="font-extrabold text-agro-dark mb-1">🛡️ Ветеринарные документы и РФ-учёт</div>
+                  <div>${l.mercuryVsd ? '✅' : '⚪'} ФГИС «Меркурий» (эВСД) ${l.mercurySite ? `• Площадка: <b>${App.esc(l.mercurySite)}</b>` : ''}</div>
+                  <div>${l.horriotId ? '✅' : '⚪'} ФГИС «Хорриот» (УНСМ): <b>${App.esc(l.horriotId || 'Не указан')}</b> (${App.esc(l.horriotType || '—')})</div>
+                  <div>${l.pedigree ? '✅ Племенное свидетельство' : '⚪ Товарный скот'} • ${l.vaccinated ? '✅ Вакцинированы' : '⚪ Уточнить вакцинацию'}</div>
+                </div>
+              ` : ''}
+
+              <p class="text-sm leading-relaxed">${App.esc(ad.description)}</p>
+
+              <!-- Seller Profile Link -->
+              <button onclick="LivestockHubModule.openSellerProfile('${ad.sellerId}', '${App.esc(ad.sellerName)}')" class="w-full text-left p-3 rounded-2xl bg-white border border-agro-border flex items-center justify-between">
+                <div>
+                  <div class="font-bold text-sm text-agro-dark">${App.esc(ad.sellerName)}</div>
+                  <div class="text-xs text-agro-muted"><span class="text-agro-gold font-bold">★ ${rev.avg}</span> (${rev.count} отз.) • Профиль хозяйства →</div>
+                </div>
+              </button>
+
+              <div class="grid grid-cols-2 gap-2">
+                <button onclick="App.toggleFav('${ad.id}'); HomeModule.openDetail('${ad.id}')" class="py-2.5 rounded-xl bg-white border border-agro-border text-xs font-bold">❤️ Избранное</button>
+                <button onclick="HomeModule.reportAd('${ad.id}')" class="py-2.5 rounded-xl bg-white border border-agro-border text-xs font-bold text-agro-red">⚑ Пожаловаться</button>
+              </div>
+            </div>
+          </div>
+          <div class="p-3 bg-white border-t border-agro-border safe-bottom grid grid-cols-2 gap-2 shrink-0">
+            <button onclick="ChatModule.startChat('${ad.sellerId}', '${App.esc(ad.sellerName)}', '${App.esc(ad.title)}')" class="h-12 rounded-xl agro-gradient text-white font-bold text-sm">💬 Написать</button>
+            <button onclick="App.copy('${App.esc(ad.phone)}', 'Телефон скопирован')" class="h-12 rounded-xl gold-gradient text-agro-dark font-bold text-sm">📞 Позвонить</button>
+          </div>
+        `);
+      },
+
+      reportAd(adId) {
+        const ad = SupabaseService.get('listings').find(a => a.id === adId);
+        SupabaseService.push('complaints', { id: 'cmp_' + Date.now(), adId, adTitle: ad?.title || adId, reason: 'Проверка модератором / ветдокументов', status: 'open', createdAt: new Date().toLocaleString('ru-RU') });
+        App.toast('Жалоба отправлена в Админ-панель');
+      },
+
+      openRegionModal() {
+        const ads = SupabaseService.get('listings').filter(a => a.status === 'active');
+        App.showModal(`
+          <div class="p-4 bg-white border-b border-agro-border flex justify-between items-center shrink-0">
+            <h3 class="font-extrabold text-base text-agro-dark">Карта объявлений РФ и СНГ</h3>
+            <button onclick="App.closeModal()" class="w-8 h-8 rounded-full bg-agro-cream font-bold">✕</button>
+          </div>
+          <div class="p-3 overflow-y-auto flex-1 space-y-3 safe-bottom">
+            <button onclick="HomeModule.state.region='Вся Россия'; App.closeModal(); App.render()" class="w-full p-3 rounded-xl font-bold text-sm flex justify-between ${this.state.region === 'Вся Россия' ? 'agro-gradient text-white' : 'bg-white border border-agro-border'}">
+              <span>🇷🇺 Вся Россия</span><span>${ads.length}</span>
+            </button>
+            ${GeoRussia.DISTRICTS.map(d => `
+              <div>
+                <div class="text-[11px] font-bold text-agro-muted uppercase mb-1">${d.name} (${d.code})</div>
+                <div class="grid grid-cols-1 gap-1">
+                  ${d.regions.map(r => `
+                    <button onclick="HomeModule.state.region='${r}'; App.closeModal(); App.render()" class="px-3 py-2 rounded-xl text-xs font-semibold flex justify-between ${this.state.region === r ? 'agro-gradient text-white' : 'bg-white border border-agro-border'}">
+                      <span>${r}</span><span class="opacity-75">${ads.filter(a => a.region === r).length}</span>
+                    </button>
+                  `).join('')}
+                </div>
+              </div>
+            `).join('')}
+          </div>
+        `);
+      },
+
+      openGrainExchange() {
+        const hub = this.state.hub;
+        const rates = this.GRAIN_RATES[hub];
+        const total = (rates[0]?.p || 0) * this.state.tons;
+        App.showModal(`
+          <div class="p-4 agro-gradient text-white flex justify-between items-center shrink-0">
+            <div><h3 class="font-extrabold text-base">Аграрная биржа зерна</h3><p class="text-[11px] text-agro-goldLight">Котировки и калькулятор</p></div>
+            <button onclick="App.closeModal()" class="w-8 h-8 rounded-full bg-white/15 font-bold">✕</button>
+          </div>
+          <div class="p-4 space-y-3 overflow-y-auto safe-bottom">
+            <div class="flex gap-1.5 overflow-x-auto no-scrollbar">
+              ${Object.keys(this.GRAIN_RATES).map(h => `<button onclick="HomeModule.state.hub='${h}'; HomeModule.openGrainExchange()" class="shrink-0 px-3 py-2 rounded-xl text-xs font-bold border ${h === hub ? 'gold-gradient text-agro-dark border-agro-gold' : 'bg-white border-agro-border'}">${h}</button>`).join('')}
+            </div>
+            <div class="bg-white rounded-2xl border border-agro-border divide-y divide-agro-cream">
+              ${rates.map(r => `<div class="px-3.5 py-2.5 flex justify-between text-xs"><span class="font-semibold">${r.c}</span><span><b>${App.fmt(r.p)} ₽/т</b> <span class="text-emerald-700 font-bold">${r.d}</span></span></div>`).join('')}
+            </div>
+            <div class="bg-white p-3.5 rounded-2xl border border-agro-border space-y-2">
+              <div class="text-xs font-bold">Калькулятор партии (тонн):</div>
+              <input type="number" value="${this.state.tons}" oninput="HomeModule.state.tons=Number(this.value)||0; HomeModule.openGrainExchange()" class="w-full h-11 px-3 rounded-xl bg-agro-cream border border-agro-border font-bold" />
+              <div class="p-3 rounded-xl agro-gradient text-white flex justify-between text-xs font-bold"><span>Итого (${rates[0].c}):</span><span class="text-agro-goldLight">${App.fmt(total)} ₽</span></div>
+            </div>
+          </div>
+        `);
+      }
+    };
+
+    /* =========================================================================
+     * 5. LivestockHubModule (6 Sub-Modules: Животные, Биржа кормов, Ветмаркет, Перевозки, Магазин, Законы РФ)
+     * ========================================================================= */
+    const LivestockHubModule = {
+      subtab: 'animals', // animals | feed | vet | transport | shop | laws
+      filters: { species: 'all', mercury: false, horriot: false, pedigree: false, video: false, vetVerified: false },
+
+      render() {
+        const pills = [
+          ['animals', '🐄 Животные'],
+          ['feed', '🌾 Биржа кормов'],
+          ['vet', '🩺 Ветмаркет'],
+          ['transport', '🚛 Перевозки'],
+          ['shop', '🛠️ Магазин'],
+          ['laws', '⚖️ Законы РФ']
+        ];
+
+        return `
+          <!-- Hub Header -->
+          <div class="agro-gradient text-white rounded-2xl p-3.5 mb-3 shadow-md">
+            <div class="flex items-center justify-between">
+              <div>
+                <div class="text-[10px] font-bold text-agro-goldLight uppercase tracking-wider">LIVESTOCK MARKET РФ</div>
+                <h1 class="text-base font-extrabold leading-tight">Рынок животноводства</h1>
+              </div>
+              <button onclick="CreateListingModule.mode='livestock'; App.navigate('create')" class="px-3 py-1.5 rounded-xl gold-gradient text-agro-dark text-xs font-extrabold">+ Продать</button>
+            </div>
+          </div>
+
+          <!-- 6 Horizontal Scrollable Pills -->
+          <div class="flex gap-1.5 overflow-x-auto no-scrollbar pb-2 -mx-3.5 px-3.5 mb-3">
+            ${pills.map(([id, label]) => `
+              <button onclick="LivestockHubModule.subtab='${id}'; App.render()" class="shrink-0 px-3.5 py-2 rounded-xl text-xs font-bold border transition ${this.subtab === id ? 'agro-gradient text-white border-agro-dark shadow-sm' : 'bg-white text-agro-dark border-agro-border'}">${label}</button>
+            `).join('')}
+          </div>
+
+          ${this.subtab === 'animals' ? this.renderAnimals() :
+            this.subtab === 'feed' ? FeedExchangeModule.render() :
+            this.subtab === 'vet' ? VetMarketModule.render() :
+            this.subtab === 'transport' ? TransportModule.render() :
+            this.subtab === 'shop' ? FarmShopModule.render() :
+            this.renderLaws()}
+        `;
+      },
+
+      renderAnimals() {
+        const f = this.filters;
+        const favs = SupabaseService.get('favorites');
+        const list = SupabaseService.get('listings').filter(a => {
+          if (a.status !== 'active' || !a.livestock) return false;
+          if (HomeModule.state.region !== 'Вся Россия' && a.region !== HomeModule.state.region) return false;
+          if (f.species !== 'all' && a.livestock.species !== f.species) return false;
+          if (f.mercury && !a.livestock.mercuryVsd) return false;
+          if (f.horriot && !a.livestock.horriotId) return false;
+          if (f.pedigree && !a.livestock.pedigree) return false;
+          if (f.video && !a.videoUrl) return false;
+          if (f.vetVerified && !a.vetVerified) return false;
+          return true;
+        });
+
+        return `
+          <!-- 8 Species -->
+          <div class="flex gap-1.5 overflow-x-auto no-scrollbar pb-2 -mx-3.5 px-3.5 mb-2">
+            <button onclick="LivestockHubModule.filters.species='all'; App.render()" class="shrink-0 px-3 py-1.5 rounded-xl text-xs font-bold border ${f.species === 'all' ? 'gold-gradient text-agro-dark border-agro-gold' : 'bg-white border-agro-border'}">Все виды</button>
+            ${AppConfig.LIVESTOCK_SPECIES.map(sp => `
+              <button onclick="LivestockHubModule.filters.species='${sp.id}'; App.render()" class="shrink-0 px-3 py-1.5 rounded-xl text-xs font-semibold border ${f.species === sp.id ? 'gold-gradient text-agro-dark border-agro-gold' : 'bg-white border-agro-border'}">${sp.emoji} ${sp.name}</button>
+            `).join('')}
+          </div>
+
+          <!-- Compliance Filter Toggles -->
+          <div class="flex gap-1.5 overflow-x-auto no-scrollbar pb-2 -mx-3.5 px-3.5 mb-2.5">
+            ${[
+              ['mercury', '✓ Меркурий'],
+              ['horriot', '🏷️ Хорриот'],
+              ['pedigree', '🏅 Племенные'],
+              ['video', '▶ С видео'],
+              ['vetVerified', '🛡️ Вет-проверено']
+            ].map(([k, lbl]) => `
+              <button onclick="LivestockHubModule.filters['${k}']=!LivestockHubModule.filters['${k}']; App.render()" class="shrink-0 px-2.5 py-1.5 rounded-full text-[11px] font-bold border ${f[k] ? 'bg-agro-dark text-agro-goldLight border-agro-dark' : 'bg-white text-agro-muted border-agro-border'}">${lbl}</button>
+            `).join('')}
+          </div>
+
+          ${list.length === 0 ? `<div class="bg-white rounded-2xl p-6 text-center border border-agro-border text-xs text-agro-muted">По выбранным фильтрам животных не найдено</div>` : `
+            <div class="grid grid-cols-2 gap-2.5">
+              ${list.map(ad => HomeModule.renderCard(ad, favs.includes(ad.id))).join('')}
+            </div>
+          `}
+        `;
+      },
+
+      openSellerProfile(sellerId, sellerName) {
+        const ads = SupabaseService.get('listings').filter(a => a.sellerId === sellerId && a.status === 'active');
+        const rev = ReviewModule.getStats(sellerId);
+        App.showModal(`
+          <div class="p-4 agro-gradient text-white flex justify-between items-center shrink-0">
+            <div>
+              <h3 class="font-extrabold text-sm">${App.esc(sellerName)}</h3>
+              <p class="text-xs text-agro-goldLight">★ ${rev.avg} (${rev.count} отзывов) • Проверенное хозяйство</p>
+            </div>
+            <button onclick="App.closeModal()" class="w-8 h-8 rounded-full bg-white/15 font-bold">✕</button>
+          </div>
+          <div class="p-4 overflow-y-auto flex-1 space-y-3 safe-bottom">
+            <div class="grid grid-cols-2 gap-2">
+              <button onclick="ReviewModule.open('${sellerId}', '${App.esc(sellerName)}')" class="py-2.5 rounded-xl bg-white border border-agro-border text-xs font-bold">★ Отзывы (${rev.count})</button>
+              <button onclick="ChatModule.startChat('${sellerId}', '${App.esc(sellerName)}', 'Вопрос хозяйству')" class="py-2.5 rounded-xl gold-gradient text-agro-dark text-xs font-extrabold">💬 Написать</button>
+            </div>
+            <div class="text-xs font-bold text-agro-muted">Лоты продавца (${ads.length}):</div>
+            <div class="grid grid-cols-2 gap-2">
+              ${ads.map(a => HomeModule.renderCard(a, SupabaseService.get('favorites').includes(a.id))).join('')}
+            </div>
+          </div>
+        `);
+      },
+
+      renderLaws() {
+        return `
+          <div class="space-y-2.5">
+            <div class="bg-white rounded-2xl p-4 border border-agro-border">
+              <h3 class="font-extrabold text-sm text-agro-dark mb-1">1. ФГИС «Меркурий» (ФЗ №4979-1 «О ветеринарии»)</h3>
+              <p class="text-xs text-agro-muted leading-relaxed">Любое перемещение и продажа сельхозживотных на территории РФ сопровождается электронным ветеринарным сопроводительным документом (эВСД) — <b>Форма №1</b> (между регионами) или <b>Форма №4</b> (внутри района/города).</p>
+            </div>
+            <div class="bg-white rounded-2xl p-4 border border-agro-border">
+              <h3 class="font-extrabold text-sm text-agro-dark mb-1">2. Маркировка ФГИС «Хорриот» (ПП РФ №550)</h3>
+              <p class="text-xs text-agro-muted leading-relaxed">Обязательный учёт и маркировка КРС, свиней, птицы, лошадей, овец и коз. Животному или группе присваивается уникальный номер (УНСМ) на ушной бирке, микрочипе или тавре.</p>
+            </div>
+            <div class="bg-white rounded-2xl p-4 border border-agro-border">
+              <h3 class="font-extrabold text-sm text-agro-dark mb-1">3. Карантин и регионализация</h3>
+              <p class="text-xs text-agro-muted leading-relaxed">Перед отправкой и после прибытия в новое хозяйство животные проходят обязательный 30-дневный карантин с исследованием крови и проверкой статуса региона по ящуру, бруцеллезу и АЧС.</p>
+            </div>
+            <div class="bg-white rounded-2xl p-4 border border-agro-border">
+              <h3 class="font-extrabold text-sm text-agro-dark mb-1">4. Требования к скотовозам</h3>
+              <p class="text-xs text-agro-muted leading-relaxed">Перевозка осуществляется специализированным транспортом с актом мойки и дезинфекции, вентиляцией, нескользящим полом и поем (при рейсах свыше 12 часов).</p>
+            </div>
+          </div>
+        `;
+      }
+    };
+
+    /* =========================================================================
+     * 6. FeedExchangeModule (Биржа кормов + Калькулятор)
+     * ========================================================================= */
+    const FeedExchangeModule = {
+      type: 'Все',
+      sort: 'cheap', // cheap | protein | moisture
+      calc: { heads: 50, days: 30, normKg: 12, priceTon: 12500 },
+
+      render() {
+        let list = SupabaseService.get('feedOffers').filter(f => this.type === 'Все' || f.type === this.type);
+        list.sort((a, b) => this.sort === 'cheap' ? a.pricePerTon - b.pricePerTon : this.sort === 'protein' ? b.protein - a.protein : a.moisture - b.moisture);
+        const needTons = ((this.calc.heads * this.calc.days * this.calc.normKg) / 1000).toFixed(1);
+        const estBudget = Math.round(Number(needTons) * this.calc.priceTon);
+
+        return `
+          <!-- Feed Type Filter -->
+          <div class="flex gap-1.5 overflow-x-auto no-scrollbar pb-2 -mx-3.5 px-3.5 mb-2">
+            ${AppConfig.FEED_TYPES.map(t => `
+              <button onclick="FeedExchangeModule.type='${t}'; App.render()" class="shrink-0 px-3 py-1.5 rounded-xl text-xs font-bold border ${this.type === t ? 'gold-gradient text-agro-dark border-agro-gold' : 'bg-white border-agro-border'}">${t}</button>
+            `).join('')}
+          </div>
+
+          <!-- Sort Bar -->
+          <div class="flex items-center justify-between gap-2 mb-3">
+            <span class="text-xs font-bold text-agro-dark">Сравнение (${list.length})</span>
+            <select onchange="FeedExchangeModule.sort=this.value; App.render()" class="h-9 px-2.5 rounded-xl bg-white border border-agro-border text-xs font-bold">
+              <option value="cheap" ${this.sort === 'cheap' ? 'selected' : ''}>Дешевле за тонну</option>
+              <option value="protein" ${this.sort === 'protein' ? 'selected' : ''}>Выше протеин %</option>
+              <option value="moisture" ${this.sort === 'moisture' ? 'selected' : ''}>Ниже влажность %</option>
+            </select>
+          </div>
+
+          <!-- Feed Calculator -->
+          <div class="bg-white rounded-2xl p-3.5 border border-agro-gold/60 shadow-sm mb-3.5 space-y-2">
+            <div class="text-xs font-extrabold text-agro-dark">🧮 Калькулятор потребности в кормах</div>
+            <div class="grid grid-cols-3 gap-2">
+              <div><label class="text-[10px] text-agro-muted">Голов</label><input type="number" value="${this.calc.heads}" oninput="FeedExchangeModule.calc.heads=Number(this.value)||0; App.render()" class="w-full h-9 px-2 rounded-lg bg-agro-cream border border-agro-border font-bold" /></div>
+              <div><label class="text-[10px] text-agro-muted">Дней</label><input type="number" value="${this.calc.days}" oninput="FeedExchangeModule.calc.days=Number(this.value)||0; App.render()" class="w-full h-9 px-2 rounded-lg bg-agro-cream border border-agro-border font-bold" /></div>
+              <div><label class="text-[10px] text-agro-muted">Кг/гол/сут</label><input type="number" value="${this.calc.normKg}" oninput="FeedExchangeModule.calc.normKg=Number(this.value)||0; App.render()" class="w-full h-9 px-2 rounded-lg bg-agro-cream border border-agro-border font-bold" /></div>
+            </div>
+            <div class="p-2.5 rounded-xl agro-gradient text-white flex justify-between items-center text-xs">
+              <span>Потребность: <b>${needTons} т</b></span>
+              <span class="text-agro-goldLight font-extrabold">~ ${App.fmt(estBudget)} ₽</span>
+            </div>
+          </div>
+
+          <!-- Comparison Cards -->
+          <div class="space-y-2.5">
+            ${list.map(f => `
+              <div class="bg-white rounded-2xl p-3.5 border border-agro-border shadow-sm">
+                <div class="flex justify-between items-start gap-2">
+                  <div>
+                    <span class="px-2 py-0.5 rounded bg-agro-cream text-agro-green text-[10px] font-bold">${App.esc(f.type)}</span>
+                    <div class="font-bold text-sm text-agro-dark mt-1">${App.esc(f.name)}</div>
+                    <div class="text-[11px] text-agro-muted">📍 ${App.esc(f.region)} • ${App.esc(f.pack)}</div>
+                  </div>
+                  <div class="text-right shrink-0">
+                    <div class="font-extrabold text-sm text-agro-dark">${App.fmt(f.pricePerTon)} ₽/т</div>
+                    <div class="text-[11px] text-agro-green font-bold">${App.fmt(f.priceUnit)} ${App.esc(f.unitLabel)}</div>
+                  </div>
+                </div>
+                <div class="grid grid-cols-3 gap-1.5 my-2.5 text-center text-[11px]">
+                  <div class="p-1.5 rounded-lg bg-agro-cream">Протеин: <b>${f.protein}%</b></div>
+                  <div class="p-1.5 rounded-lg bg-agro-cream">Влажн.: <b>${f.moisture}%</b></div>
+                  <div class="p-1.5 rounded-lg bg-agro-cream">Мин.: <b>${App.esc(f.minLot)}</b></div>
+                </div>
+                <div class="flex items-center justify-between pt-2 border-t border-agro-cream">
+                  <span class="text-[11px] text-agro-muted">${f.delivery ? '🚛 Доставка есть' : '📦 Самовывоз'} • ${App.esc(f.sellerName)}</span>
+                  <button onclick="ChatModule.startChat('${f.sellerId}', '${App.esc(f.sellerName)}', 'Биржа кормов: ${App.esc(f.name)} (${App.fmt(f.pricePerTon)} ₽/т)')" class="px-3.5 py-2 rounded-xl gold-gradient text-agro-dark text-xs font-extrabold">Купить</button>
+                </div>
+              </div>
+            `).join('')}
+          </div>
+        `;
+      }
+    };
+
+    /* =========================================================================
+     * 7. VetMarketModule (Ветеринарный маркет + Заказ услуг)
+     * ========================================================================= */
+    const VetMarketModule = {
+      serviceFilter: 'Все',
+
+      render() {
+        const vets = SupabaseService.get('vets').filter(v => this.serviceFilter === 'Все' || v.services.some(s => s.name.toLowerCase().includes(this.serviceFilter.toLowerCase().slice(0, 4))));
+        return `
+          <div class="flex gap-1.5 overflow-x-auto no-scrollbar pb-2 -mx-3.5 px-3.5 mb-3">
+            ${['Все', ...AppConfig.VET_SERVICES].map(sv => `
+              <button onclick="VetMarketModule.serviceFilter='${sv}'; App.render()" class="shrink-0 px-3 py-1.5 rounded-xl text-xs font-bold border ${this.serviceFilter === sv ? 'gold-gradient text-agro-dark border-agro-gold' : 'bg-white border-agro-border'}">${sv}</button>
+            `).join('')}
+          </div>
+
+          <div class="space-y-3">
+            ${vets.map(v => {
+              const rev = ReviewModule.getStats(v.id, v.rating, v.reviewsCount);
+              return `
+                <div class="bg-white rounded-2xl p-4 border border-agro-border shadow-sm">
+                  <div class="flex justify-between items-start gap-2">
+                    <div>
+                      <div class="flex items-center gap-1.5 flex-wrap">
+                        <span class="font-extrabold text-sm text-agro-dark">${App.esc(v.name)}</span>
+                        ${v.verified ? `<span class="px-1.5 py-0.5 rounded bg-emerald-100 text-emerald-900 text-[9px] font-bold">✓ Проверен</span>` : ''}
+                        ${v.emergency247 ? `<span class="px-1.5 py-0.5 rounded bg-red-100 text-agro-red text-[9px] font-bold">24/7 Выезд</span>` : ''}
+                      </div>
+                      <div class="text-xs font-semibold text-agro-green">${App.esc(v.clinic)} • Стаж ${v.experience} лет</div>
+                      <div class="text-[11px] text-agro-muted">📍 ${App.esc(v.region)} • ${App.esc(v.license)}</div>
+                      <div class="text-xs mt-1"><span class="text-agro-gold font-bold">★ ${rev.avg}</span> (${rev.count}) • ${v.species.join(', ')}</div>
+                    </div>
+                  </div>
+                  <div class="mt-2.5 space-y-1 bg-agro-cream p-2.5 rounded-xl text-xs">
+                    ${v.services.map(s => `<div class="flex justify-between"><span>${App.esc(s.name)}</span><b>от ${App.fmt(s.price)} ₽</b></div>`).join('')}
+                  </div>
+                  <div class="grid grid-cols-2 gap-2 mt-3">
+                    <button onclick="ReviewModule.open('${v.id}', '${App.esc(v.name)}')" class="py-2.5 rounded-xl bg-agro-cream text-agro-dark text-xs font-bold">Отзывы</button>
+                    <button onclick="VetMarketModule.openBooking('${v.id}')" class="py-2.5 rounded-xl gold-gradient text-agro-dark text-xs font-extrabold shadow">Заказать услугу</button>
+                  </div>
+                </div>
+              `;
+            }).join('')}
+          </div>
+        `;
+      },
+
+      openBooking(vetId) {
+        const v = SupabaseService.get('vets').find(x => x.id === vetId);
+        if (!v) return;
+        App.showModal(`
+          <div class="p-4 agro-gradient text-white flex justify-between items-center shrink-0">
+            <div><h3 class="font-extrabold text-sm">Вызов ветеринара</h3><p class="text-xs text-agro-goldLight">${App.esc(v.name)}</p></div>
+            <button onclick="App.closeModal()" class="w-8 h-8 rounded-full bg-white/15 font-bold">✕</button>
+          </div>
+          <form onsubmit="VetMarketModule.submitBooking(event, '${v.id}')" class="p-4 space-y-3 overflow-y-auto safe-bottom">
+            <div>
+              <label class="block text-xs font-bold mb-1">Выберите услугу</label>
+              <select name="service" class="w-full h-11 px-3 rounded-xl bg-white border border-agro-border">
+                ${v.services.map(s => `<option value="${App.esc(s.name)}">${App.esc(s.name)} (от ${App.fmt(s.price)} ₽)</option>`).join('')}
+              </select>
+            </div>
+            <div class="grid grid-cols-2 gap-2">
+              <div>
+                <label class="block text-xs font-bold mb-1">Вид животных</label>
+                <select name="species" class="w-full h-11 px-2.5 rounded-xl bg-white border border-agro-border">${AppConfig.LIVESTOCK_SPECIES.map(s => `<option>${s.name}</option>`).join('')}</select>
+              </div>
+              <div>
+                <label class="block text-xs font-bold mb-1">Кол-во голов</label>
+                <input name="headCount" type="number" min="1" value="10" required class="w-full h-11 px-3 rounded-xl bg-white border border-agro-border" />
+              </div>
+            </div>
+            <div class="grid grid-cols-2 gap-2">
+              <div>
+                <label class="block text-xs font-bold mb-1">Дата</label>
+                <input name="date" type="date" required value="2026-12-05" class="w-full h-11 px-3 rounded-xl bg-white border border-agro-border" />
+              </div>
+              <div>
+                <label class="block text-xs font-bold mb-1">Срочность</label>
+                <select name="urgency" class="w-full h-11 px-2.5 rounded-xl bg-white border border-agro-border"><option>Планово</option><option>Срочно (сегодня)</option><option>Экстренно 24/7</option></select>
+              </div>
+            </div>
+            <div>
+              <label class="block text-xs font-bold mb-1">Адрес / Регион фермы</label>
+              <input name="region" required value="${App.esc(TelegramAuthService.user.region)}" class="w-full h-11 px-3 rounded-xl bg-white border border-agro-border" />
+            </div>
+            <textarea name="comment" rows="2" placeholder="Симптомы, задача или номер площадки Меркурий..." class="w-full p-3 rounded-xl bg-white border border-agro-border"></textarea>
+            <button type="submit" class="w-full h-12 rounded-xl gold-gradient text-agro-dark font-extrabold text-sm">Подтвердить заявку</button>
+          </form>
+        `);
+      },
+
+      submitBooking(e, vetId) {
+        e.preventDefault();
+        const fd = new FormData(e.target);
+        const v = SupabaseService.get('vets').find(x => x.id === vetId);
+        const b = {
+          id: 'vb_' + Date.now(), vetId: v.id, vetName: v.name, userId: TelegramAuthService.user.id,
+          service: fd.get('service'), species: fd.get('species'), headCount: Number(fd.get('headCount')),
+          date: fd.get('date'), urgency: fd.get('urgency'), region: fd.get('region'), comment: fd.get('comment'), status: 'Подтверждена'
+        };
+        SupabaseService.push('vetBookings', b);
+        SupabaseService.addNotif('Заявка ветеринару', `${v.name} • ${b.service} (${b.species}, ${b.headCount} гол.)`);
+        if (SupabaseService.connected) SupabaseService.restRequest('vet_bookings', 'POST', { id: b.id, vet_id: b.vetId, vet_name: b.vetName, user_id: b.userId, service: b.service, species: b.species, head_count: b.headCount, booking_date: b.date, region: b.region, urgency: b.urgency, comment: b.comment }).catch(() => {});
+        App.closeModal();
+        App.toast('Заявка ветеринару создана!');
+        ChatModule.startChat(v.id, v.name, `Вет-заявка: ${b.service}`, `Здравствуйте! Заказал услугу «${b.service}» на ${b.date} (${b.urgency}). ${b.species}, ${b.headCount} гол., ${b.region}.`);
+      }
+    };
+
+    /* =========================================================================
+     * 8. TransportModule (Перевозка животных — Скотовозы + Калькулятор рейса)
+     * ========================================================================= */
+    const TransportModule = {
+      calc: { km: 350, heads: 20, species: 'КРС' },
+
+      render() {
+        const carriers = SupabaseService.get('carriers');
+        const rate = this.calc.heads <= 3 ? 65 : this.calc.heads <= 18 ? 110 : 135;
+        const estCost = Math.max(12000, this.calc.km * rate);
+        const recTruck = this.calc.heads <= 3 ? 'Мини-скотовоз (ГАЗель)' : this.calc.heads <= 18 ? 'КамАЗ 2-ярусный' : 'MAN / Volvo 3-ярусный';
+
+        return `
+          <!-- Freight Calculator -->
+          <div class="bg-white rounded-2xl p-3.5 border border-agro-gold/60 shadow-sm mb-3.5 space-y-2">
+            <div class="text-xs font-extrabold text-agro-dark">🚛 Калькулятор перевозки скота</div>
+            <div class="grid grid-cols-3 gap-2">
+              <div><label class="text-[10px] text-agro-muted">Расстояние (км)</label><input type="number" value="${this.calc.km}" oninput="TransportModule.calc.km=Number(this.value)||0; App.render()" class="w-full h-9 px-2 rounded-lg bg-agro-cream border border-agro-border font-bold" /></div>
+              <div><label class="text-[10px] text-agro-muted">Голов</label><input type="number" value="${this.calc.heads}" oninput="TransportModule.calc.heads=Number(this.value)||0; App.render()" class="w-full h-9 px-2 rounded-lg bg-agro-cream border border-agro-border font-bold" /></div>
+              <div><label class="text-[10px] text-agro-muted">Вид</label><select onchange="TransportModule.calc.species=this.value; App.render()" class="w-full h-9 px-1 rounded-lg bg-agro-cream border border-agro-border font-bold text-xs">${['КРС', 'МРС', 'Свиньи', 'Лошади'].map(x => `<option ${this.calc.species === x ? 'selected' : ''}>${x}</option>`).join('')}</select></div>
+            </div>
+            <div class="p-2.5 rounded-xl agro-gradient text-white flex justify-between items-center text-xs">
+              <span>Реком.: <b>${recTruck}</b></span>
+              <span class="text-agro-goldLight font-extrabold">~ ${App.fmt(estCost)} ₽</span>
+            </div>
+          </div>
+
+          <!-- Carriers List -->
+          <div class="space-y-3">
+            ${carriers.map(c => `
+              <div class="bg-white rounded-2xl p-4 border border-agro-border shadow-sm">
+                <div class="flex justify-between items-start gap-2">
+                  <div>
+                    <div class="font-extrabold text-sm text-agro-dark">${App.esc(c.truck)}</div>
+                    <div class="text-xs font-semibold text-agro-green">${App.esc(c.name)} • 📍 ${App.esc(c.region)}</div>
+                    <div class="text-[11px] text-agro-muted mt-0.5">Вместимость: <b>${App.esc(c.maxHeads)}</b> (${c.maxTons} т)</div>
+                  </div>
+                  <div class="text-right shrink-0">
+                    <div class="font-extrabold text-sm text-agro-dark">${c.priceKm} ₽/км</div>
+                    <div class="text-[10px] text-agro-muted">мин. ${App.fmt(c.minTrip)} ₽</div>
+                  </div>
+                </div>
+                <div class="flex flex-wrap gap-1.5 my-2.5 text-[10px] font-bold">
+                  ${c.ventilation ? `<span class="px-2 py-0.5 rounded bg-agro-cream text-agro-dark">💨 Вентиляция</span>` : ''}
+                  ${c.drinkers ? `<span class="px-2 py-0.5 rounded bg-agro-cream text-agro-dark">💧 Поилки</span>` : ''}
+                  ${c.disinfectionAct ? `<span class="px-2 py-0.5 rounded bg-emerald-100 text-emerald-900">✓ Акт дезинфекции</span>` : ''}
+                  ${c.mercurySupport ? `<span class="px-2 py-0.5 rounded bg-emerald-100 text-emerald-900">✓ Маршрут Меркурий</span>` : ''}
+                </div>
+                <button onclick="TransportModule.openOrder('${c.id}')" class="w-full py-2.5 rounded-xl gold-gradient text-agro-dark text-xs font-extrabold shadow">Заказать скотовоз</button>
+              </div>
+            `).join('')}
+          </div>
+        `;
+      },
+
+      openOrder(carrierId) {
+        const c = SupabaseService.get('carriers').find(x => x.id === carrierId);
+        if (!c) return;
+        App.showModal(`
+          <div class="p-4 agro-gradient text-white flex justify-between items-center shrink-0">
+            <div><h3 class="font-extrabold text-sm">Заказ скотовоза</h3><p class="text-xs text-agro-goldLight">${App.esc(c.truck)}</p></div>
+            <button onclick="App.closeModal()" class="w-8 h-8 rounded-full bg-white/15 font-bold">✕</button>
+          </div>
+          <form onsubmit="TransportModule.submitOrder(event, '${c.id}')" class="p-4 space-y-3 overflow-y-auto safe-bottom">
+            <div class="grid grid-cols-2 gap-2">
+              <input name="from" required placeholder="Откуда (город/область)" value="${App.esc(TelegramAuthService.user.region)}" class="h-11 px-3 rounded-xl bg-white border border-agro-border" />
+              <input name="to" required placeholder="Куда (город/область)" class="h-11 px-3 rounded-xl bg-white border border-agro-border" />
+            </div>
+            <div class="grid grid-cols-2 gap-2">
+              <select name="species" class="h-11 px-2.5 rounded-xl bg-white border border-agro-border">${AppConfig.LIVESTOCK_SPECIES.map(s => `<option>${s.name}</option>`).join('')}</select>
+              <input name="heads" type="number" min="1" value="15" required placeholder="Голов" class="h-11 px-3 rounded-xl bg-white border border-agro-border" />
+            </div>
+            <input name="date" type="date" required value="2026-12-06" class="w-full h-11 px-3 rounded-xl bg-white border border-agro-border" />
+            <label class="flex items-center justify-between p-3 rounded-xl bg-white border border-agro-border text-xs font-bold">
+              <span>эВСД «Меркурий» готов к оформлению</span>
+              <input name="mercuryReady" type="checkbox" checked class="w-5 h-5 accent-agro-dark" />
+            </label>
+            <button type="submit" class="w-full h-12 rounded-xl gold-gradient text-agro-dark font-extrabold text-sm">Отправить заявку перевозчику</button>
+          </form>
+        `);
+      },
+
+      submitOrder(e, carrierId) {
+        e.preventDefault();
+        const fd = new FormData(e.target);
+        const c = SupabaseService.get('carriers').find(x => x.id === carrierId);
+        const req = {
+          id: 'trq_' + Date.now(), carrierId: c.id, carrierName: c.name, userId: TelegramAuthService.user.id,
+          from: fd.get('from'), to: fd.get('to'), species: fd.get('species'), heads: Number(fd.get('heads')),
+          date: fd.get('date'), mercuryReady: fd.get('mercuryReady') === 'on', status: 'В работе'
+        };
+        SupabaseService.push('transportRequests', req);
+        SupabaseService.addNotif('Заявка на скотовоз', `${c.truck}: ${req.from} → ${req.to} (${req.heads} гол.)`);
+        if (SupabaseService.connected) SupabaseService.restRequest('transport_requests', 'POST', { id: req.id, carrier_id: req.carrierId, carrier_name: req.carrierName, user_id: req.userId, route_from: req.from, route_to: req.to, species: req.species, head_count: req.heads, trip_date: req.date, mercury_ready: req.mercuryReady }).catch(() => {});
+        App.closeModal();
+        App.toast('Заявка на скотовоз отправлена!');
+        ChatModule.startChat(c.id, c.name, `Скотовоз: ${req.from} → ${req.to}`, `Здравствуйте! Нужен скотовоз на ${req.date}: ${req.from} → ${req.to}, ${req.species} (${req.heads} гол.).`);
+      }
+    };
+
+    /* =========================================================================
+     * 9. FarmShopModule (Магазин для животноводов + Корзина)
+     * ========================================================================= */
+    const FarmShopModule = {
+      cat: 'Все',
+
+      render() {
+        const items = SupabaseService.get('shopProducts').filter(p => this.cat === 'Все' || p.cat === this.cat);
+        return `
+          <div class="flex gap-1.5 overflow-x-auto no-scrollbar pb-2 -mx-3.5 px-3.5 mb-3">
+            ${AppConfig.SHOP_CATS.map(c => `
+              <button onclick="FarmShopModule.cat='${c}'; App.render()" class="shrink-0 px-3 py-1.5 rounded-xl text-xs font-bold border ${this.cat === c ? 'gold-gradient text-agro-dark border-agro-gold' : 'bg-white border-agro-border'}">${c}</button>
+            `).join('')}
+          </div>
+
+          <div class="grid grid-cols-2 gap-2.5">
+            ${items.map(p => `
+              <div class="bg-white rounded-2xl p-3 border border-agro-border shadow-sm flex flex-col justify-between">
+                <div>
+                  <div class="aspect-[4/3] rounded-xl agro-gradient text-4xl flex items-center justify-center mb-2">${p.emoji}</div>
+                  <div class="text-[10px] font-bold text-agro-green">${App.esc(p.cat)}</div>
+                  <div class="font-bold text-xs text-agro-dark line-clamp-2 mt-0.5">${App.esc(p.name)}</div>
+                  <div class="text-[10px] text-agro-muted mt-1">${App.esc(p.specs)}</div>
+                </div>
+                <div class="mt-2.5 pt-2 border-t border-agro-cream">
+                  <div class="font-extrabold text-sm text-agro-dark mb-1.5">${App.fmt(p.price)} ₽</div>
+                  <button onclick="FarmShopModule.addToCart('${p.id}')" class="w-full py-2 rounded-xl gold-gradient text-agro-dark text-xs font-extrabold active:scale-95 transition">В корзину</button>
+                </div>
+              </div>
+            `).join('')}
+          </div>
+        `;
+      },
+
+      addToCart(prodId) {
+        const prod = SupabaseService.get('shopProducts').find(p => p.id === prodId);
+        if (!prod) return;
+        const cart = SupabaseService.get('cart');
+        const ex = cart.find(i => i.id === prodId);
+        if (ex) ex.qty += 1;
+        else cart.push({ id: prod.id, name: prod.name, price: prod.price, qty: 1, sellerId: prod.sellerId, sellerName: prod.sellerName });
+        SupabaseService.set('cart', cart);
+        TelegramAuthService.haptic('success');
+        App.updateBadges();
+        App.toast('Добавлено в корзину');
+      },
+
+      openCartModal() {
+        const cart = SupabaseService.get('cart');
+        const total = cart.reduce((s, i) => s + i.price * i.qty, 0);
+        App.showModal(`
+          <div class="p-4 agro-gradient text-white flex justify-between items-center shrink-0">
+            <h3 class="font-extrabold text-base">Корзина магазина (${cart.reduce((s, i) => s + i.qty, 0)})</h3>
+            <button onclick="App.closeModal()" class="w-8 h-8 rounded-full bg-white/15 font-bold">✕</button>
+          </div>
+          <div class="p-4 overflow-y-auto flex-1 space-y-3 safe-bottom">
+            ${cart.length === 0 ? `<div class="text-center text-xs text-agro-muted py-8">Корзина пуста</div>` : `
+              ${cart.map((i, idx) => `
+                <div class="bg-white p-3 rounded-2xl border border-agro-border flex items-center justify-between gap-2">
+                  <div class="min-w-0 flex-1">
+                    <div class="font-bold text-xs text-agro-dark truncate">${App.esc(i.name)}</div>
+                    <div class="text-xs text-agro-green font-extrabold">${App.fmt(i.price * i.qty)} ₽</div>
+                  </div>
+                  <div class="flex items-center gap-1.5">
+                    <button onclick="FarmShopModule.changeQty(${idx}, -1)" class="w-7 h-7 rounded-lg bg-agro-cream font-bold">−</button>
+                    <span class="text-xs font-bold w-5 text-center">${i.qty}</span>
+                    <button onclick="FarmShopModule.changeQty(${idx}, 1)" class="w-7 h-7 rounded-lg bg-agro-cream font-bold">+</button>
+                  </div>
+                </div>
+              `).join('')}
+              <form onsubmit="FarmShopModule.checkout(event)" class="bg-white p-3.5 rounded-2xl border border-agro-border space-y-2.5">
+                <div class="flex justify-between font-extrabold text-sm"><span>Итого:</span><span class="text-agro-dark">${App.fmt(total)} ₽</span></div>
+                <input name="region" required value="${App.esc(TelegramAuthService.user.region)}" placeholder="Регион доставки" class="w-full h-10 px-3 rounded-xl bg-agro-cream border border-agro-border" />
+                <select name="payment" class="w-full h-10 px-3 rounded-xl bg-agro-cream border border-agro-border"><option>Счёт на ИП / КФХ (с НДС)</option><option>Оплата при получении</option><option>Картой онлайн</option></select>
+                <button type="submit" class="w-full h-11 rounded-xl gold-gradient text-agro-dark font-extrabold text-sm">Оформить заказ</button>
+              </form>
+            `}
+          </div>
+        `);
+      },
+
+      changeQty(idx, delta) {
+        const cart = SupabaseService.get('cart');
+        cart[idx].qty += delta;
+        if (cart[idx].qty <= 0) cart.splice(idx, 1);
+        SupabaseService.set('cart', cart);
+        App.updateBadges();
+        this.openCartModal();
+      },
+
+      checkout(e) {
+        e.preventDefault();
+        const fd = new FormData(e.target);
+        const cart = SupabaseService.get('cart');
+        const total = cart.reduce((s, i) => s + i.price * i.qty, 0);
+        const order = { id: 'ord_' + Date.now(), items: cart, total, region: fd.get('region'), payment: fd.get('payment'), status: 'Принят', date: new Date().toLocaleDateString('ru-RU') };
+        SupabaseService.push('orders', order);
+        SupabaseService.set('cart', []);
+        SupabaseService.addNotif('Заказ оформлен', `Заказ №${order.id.slice(-4)} на сумму ${App.fmt(total)} ₽ принят в работу.`);
+        App.updateBadges();
+        App.closeModal();
+        App.toast('Заказ успешно оформлен!');
+        ChatModule.startChat('u_s3', 'АгроСнаб Ферма', `Заказ №${order.id.slice(-4)} (${App.fmt(total)} ₽)`, `Здравствуйте! Оформил заказ на ${App.fmt(total)} ₽, доставка: ${order.region}, оплата: ${order.payment}.`);
+      }
+    };
+
+    /* =========================================================================
+     * 10. CreateListingModule (3 Modes: Животные, Корма/Скотовоз/Товар, AGRO)
+     * ========================================================================= */
+    const CreateListingModule = {
+      mode: 'livestock', // livestock | agro
+      photos: [],
+      videoUrl: '',
+
+      render() {
+        const u = TelegramAuthService.user;
+        return `
+          <div class="mb-3">
+            <h1 class="text-lg font-extrabold text-agro-dark">Подать объявление</h1>
+            <div class="grid grid-cols-2 gap-1.5 mt-2 bg-white p-1 rounded-2xl border border-agro-border">
+              <button onclick="CreateListingModule.mode='livestock'; App.render()" class="py-2 rounded-xl text-xs font-bold ${this.mode === 'livestock' ? 'agro-gradient text-white' : 'text-agro-muted'}">🐄 Животные</button>
+              <button onclick="CreateListingModule.mode='agro'; App.render()" class="py-2 rounded-xl text-xs font-bold ${this.mode === 'agro' ? 'agro-gradient text-white' : 'text-agro-muted'}">🚜 AGRO / Корма</button>
+            </div>
+          </div>
+
+          <form onsubmit="CreateListingModule.submit(event)" class="bg-white rounded-2xl border border-agro-border p-4 shadow-sm space-y-3">
+            ${this.mode === 'livestock' ? `
+              <div class="grid grid-cols-2 gap-2">
+                <div><label class="text-xs font-bold">Вид *</label><select name="species" class="w-full h-11 px-2.5 rounded-xl bg-agro-cream border border-agro-border">${AppConfig.LIVESTOCK_SPECIES.map(s => `<option value="${s.id}">${s.emoji} ${s.name}</option>`).join('')}</select></div>
+                <div><label class="text-xs font-bold">Порода *</label><input name="breed" required placeholder="Голштинская, Ангус..." class="w-full h-11 px-3 rounded-xl bg-agro-cream border border-agro-border" /></div>
+              </div>
+              <div class="grid grid-cols-3 gap-2">
+                <div><label class="text-xs font-bold">Возраст (мес)</label><input name="ageMonths" type="number" value="12" class="w-full h-11 px-2.5 rounded-xl bg-agro-cream border border-agro-border" /></div>
+                <div><label class="text-xs font-bold">Кол-во (гол)</label><input name="quantity" type="number" value="10" required class="w-full h-11 px-2.5 rounded-xl bg-agro-cream border border-agro-border" /></div>
+                <div><label class="text-xs font-bold">Ср. вес (кг)</label><input name="avgWeightKg" type="number" value="350" class="w-full h-11 px-2.5 rounded-xl bg-agro-cream border border-agro-border" /></div>
+              </div>
+              <div class="grid grid-cols-2 gap-2">
+                <div><label class="text-xs font-bold">Пол</label><select name="gender" class="w-full h-11 px-2.5 rounded-xl bg-agro-cream border border-agro-border"><option>Самка / Нетель</option><option>Самец / Бычок</option><option>Смешанная партия</option></select></div>
+                <div><label class="text-xs font-bold">Тип цены</label><select name="pricingType" class="w-full h-11 px-2.5 rounded-xl bg-agro-cream border border-agro-border"><option value="head">За голову (₽/гол)</option><option value="lot">За партию (₽)</option><option value="kg">За кг ж.в. (₽/кг)</option></select></div>
+              </div>
+            ` : `
+              <div><label class="text-xs font-bold">Категория</label><select name="category" class="w-full h-11 px-3 rounded-xl bg-agro-cream border border-agro-border">${AppConfig.AGRO_CATEGORIES.map(c => `<option value="${c.id}">${c.name}</option>`).join('')}</select></div>
+            `}
+
+            <div><label class="text-xs font-bold">Заголовок *</label><input name="title" required placeholder="${this.mode === 'livestock' ? 'Нетели Голштинские, 20 голов' : 'Трактор МТЗ-82.1, 2022 г.'}" class="w-full h-11 px-3 rounded-xl bg-agro-cream border border-agro-border" /></div>
+
+            <div class="grid grid-cols-2 gap-2">
+              <div><label class="text-xs font-bold">Цена (₽) *</label><input name="price" type="number" required min="1" placeholder="150000" class="w-full h-11 px-3 rounded-xl bg-agro-cream border border-agro-border font-bold" /></div>
+              <div><label class="text-xs font-bold">Регион *</label><select name="region" class="w-full h-11 px-2 rounded-xl bg-agro-cream border border-agro-border">${GeoRussia.allRegions().filter(r => r !== 'Вся Россия').map(r => `<option ${r === u.region ? 'selected' : ''}>${r}</option>`).join('')}</select></div>
+            </div>
+
+            <!-- Media -->
+            <div>
+              <label class="block text-xs font-bold mb-1">Фото (${this.photos.length}/5) и Видео</label>
+              <label class="block p-2.5 rounded-xl border-2 border-dashed border-agro-gold/60 bg-agro-cream text-center cursor-pointer text-xs font-bold">
+                📷 Загрузить фото с устройства
+                <input type="file" accept="image/*" multiple onchange="CreateListingModule.onPhotos(event)" class="hidden" />
+              </label>
+              ${this.photos.length ? `<div class="flex gap-1.5 mt-2">${this.photos.map(p => `<img src="${p}" class="w-12 h-12 rounded-lg object-cover border" />`).join('')}</div>` : ''}
+              <input name="videoUrl" value="${App.esc(this.videoUrl)}" placeholder="Ссылка на видео MP4 (необязательно)" class="w-full h-10 px-3 mt-2 rounded-xl bg-agro-cream border border-agro-border text-xs" />
+            </div>
+
+            ${this.mode === 'livestock' ? `
+              <div class="p-3 rounded-xl bg-emerald-950/5 border border-emerald-900/20 space-y-2 text-xs">
+                <div class="font-extrabold text-agro-dark">Ветеринарные документы РФ</div>
+                <label class="flex items-center gap-2"><input name="mercuryVsd" type="checkbox" checked class="accent-agro-dark" /> ФГИС «Меркурий» (эВСД)</label>
+                <input name="horriotId" placeholder="УНСМ ФГИС «Хорриот» (бирка/чип)" class="w-full h-9 px-2.5 rounded-lg bg-white border border-agro-border" />
+                <div class="flex gap-4">
+                  <label class="flex items-center gap-1.5"><input name="pedigree" type="checkbox" class="accent-agro-dark" /> Племсвидетельство</label>
+                  <label class="flex items-center gap-1.5"><input name="vaccinated" type="checkbox" checked class="accent-agro-dark" /> Вакцинированы</label>
+                </div>
+              </div>
+            ` : ''}
+
+            <textarea name="description" required rows="3" placeholder="Подробное описание..." class="w-full p-3 rounded-xl bg-agro-cream border border-agro-border"></textarea>
+            <input name="phone" required value="${App.esc(u.phone)}" class="w-full h-11 px-3 rounded-xl bg-agro-cream border border-agro-border" />
+            <button type="submit" class="w-full h-12 rounded-2xl agro-gradient text-white font-extrabold text-sm shadow-lg">Опубликовать</button>
+          </form>
+        `;
+      },
+
+      async onPhotos(e) {
+        this.photos = await MediaService.processPhotos(e.target.files, this.photos, 5);
+        App.render();
+      },
+
+      submit(e) {
+        e.preventDefault();
+        const fd = new FormData(e.target);
+        const u = TelegramAuthService.user;
+        const isLs = this.mode === 'livestock';
+        const pt = fd.get('pricingType') || 'head';
+        const unit = isLs ? (pt === 'kg' ? '₽/кг' : pt === 'lot' ? '₽/партия' : '₽/гол') : '₽';
+        const spObj = AppConfig.LIVESTOCK_SPECIES.find(s => s.id === fd.get('species')) || AppConfig.LIVESTOCK_SPECIES[0];
+        const ad = {
+          id: (isLs ? 'ls_' : 'ag_') + Date.now(),
+          module: isLs ? 'livestock' : 'agro',
+          category: isLs ? 'livestock' : fd.get('category'),
+          title: String(fd.get('title')).trim(),
+          price: Number(fd.get('price')),
+          unit,
+          region: fd.get('region'),
+          description: String(fd.get('description')).trim(),
+          sellerId: u.id, sellerName: u.company || u.name, phone: fd.get('phone'),
+          photos: this.photos.length ? this.photos : [SupabaseService.makeSVG(isLs ? spObj.color : '#0F3D2E', isLs ? spObj.emoji : '🚜', String(fd.get('title')).slice(0, 18), unit)],
+          videoUrl: String(fd.get('videoUrl') || '').trim(),
+          vip: false, verified: true, vetVerified: isLs && fd.get('mercuryVsd') === 'on', status: 'active', createdAt: Date.now(),
+          livestock: isLs ? {
+            species: fd.get('species'), breed: fd.get('breed'), ageMonths: Number(fd.get('ageMonths')) || 12,
+            gender: fd.get('gender'), quantity: Number(fd.get('quantity')) || 1, avgWeightKg: Number(fd.get('avgWeightKg')) || 100,
+            pricingType: pt, mercuryVsd: fd.get('mercuryVsd') === 'on', horriotId: String(fd.get('horriotId') || ''),
+            horriotType: 'Бирка / чип', pedigree: fd.get('pedigree') === 'on', vaccinated: fd.get('vaccinated') === 'on', vetForm: 'Форма №1'
+          } : null
+        };
+        SupabaseService.push('listings', ad);
+        SupabaseService.syncListing(ad);
+        this.photos = [];
+        TelegramAuthService.haptic('success');
+        App.toast('Объявление опубликовано!');
+        App.navigate(isLs ? 'livestock' : 'home');
+      }
+    };
+
+    /* =========================================================================
+     * 11. AgronomistModule, ChatModule, ReviewModule
+     * ========================================================================= */
+    const AgronomistModule = {
+      openModal() {
+        const list = SupabaseService.get('agronomists');
+        App.showModal(`
+          <div class="p-4 agro-gradient text-white flex justify-between items-center shrink-0">
+            <div><h3 class="font-extrabold text-base">Проверенные агрономы РФ</h3><p class="text-xs text-agro-goldLight">Онлайн-консультации и выезд на поле</p></div>
+            <button onclick="App.closeModal()" class="w-8 h-8 rounded-full bg-white/15 font-bold">✕</button>
+          </div>
+          <div class="p-4 overflow-y-auto flex-1 space-y-3 safe-bottom">
+            ${list.map(a => `
+              <div class="bg-white p-3.5 rounded-2xl border border-agro-border space-y-2">
+                <div class="font-extrabold text-sm text-agro-dark">${App.esc(a.name)} <span class="text-emerald-700 text-xs">✓</span></div>
+                <div class="text-xs text-agro-green font-semibold">${App.esc(a.specialty)} • Стаж ${a.experience} лет • 📍 ${App.esc(a.region)}</div>
+                <p class="text-xs text-agro-muted">${App.esc(a.bio)}</p>
+                <div class="flex justify-between items-center pt-1">
+                  <span class="font-extrabold text-sm">${App.fmt(a.price)} ₽</span>
+                  <button onclick="AgronomistModule.book('${a.id}')" class="px-4 py-2 rounded-xl gold-gradient text-agro-dark text-xs font-extrabold">Записаться</button>
+                </div>
+              </div>
+            `).join('')}
+          </div>
+        `);
+      },
+      book(id) {
+        const a = SupabaseService.get('agronomists').find(x => x.id === id);
+        if (!a) return;
+        SupabaseService.push('agroBookings', { id: 'ab_' + Date.now(), agroName: a.name, date: 'Завтра 10:00', status: 'Подтверждена' });
+        App.closeModal();
+        App.toast('Вы записаны к агроному!');
+        ChatModule.startChat(a.id, a.name, `Консультация агронома (${App.fmt(a.price)} ₽)`, `Здравствуйте! Хочу записаться на агрономическую консультацию.`);
+      }
+    };
+
+    const ChatModule = {
+      activeId: null,
+      render() {
+        const chats = SupabaseService.get('chats').sort((a, b) => (b.updatedAt || 0) - (a.updatedAt || 0));
+        return `
+          <h1 class="text-lg font-extrabold text-agro-dark mb-3">Чаты</h1>
+          ${chats.length === 0 ? `<div class="bg-white rounded-2xl p-6 text-center border border-agro-border text-xs text-agro-muted">Диалогов пока нет</div>` : `
+            <div class="space-y-2">
+              ${chats.map(c => {
+                const last = c.messages[c.messages.length - 1];
+                return `
+                  <button onclick="ChatModule.open('${c.id}')" class="w-full text-left bg-white p-3.5 rounded-2xl border border-agro-border flex items-center gap-3 shadow-sm">
+                    <div class="w-10 h-10 rounded-xl agro-gradient text-agro-goldLight font-bold flex items-center justify-center shrink-0">${App.esc(c.partnerName[0])}</div>
+                    <div class="min-w-0 flex-1">
+                      <div class="flex justify-between"><span class="font-bold text-xs truncate">${App.esc(c.partnerName)}</span><span class="text-[10px] text-agro-muted">${last?.time || ''}</span></div>
+                      <div class="text-[11px] text-agro-green font-semibold truncate">${App.esc(c.contextTitle)}</div>
+                      <div class="text-xs text-agro-muted truncate">${last?.photo ? '📷 Фото' : App.esc(last?.text || '')}</div>
+                    </div>
+                    ${c.unread > 0 ? `<span class="w-5 h-5 rounded-full bg-agro-red text-white text-[10px] font-bold flex items-center justify-center">${c.unread}</span>` : ''}
+                  </button>
+                `;
+              }).join('')}
+            </div>
+          `}
+        `;
+      },
+
+      startChat(partnerId, partnerName, contextTitle, initMsg = '') {
+        const chats = SupabaseService.get('chats');
+        const id = 'chat_' + partnerId;
+        let c = chats.find(x => x.id === id);
+        if (!c) {
+          c = { id, partnerId, partnerName, contextTitle, unread: 0, updatedAt: Date.now(), messages: [{ from: 'partner', text: `Здравствуйте! На связи ${partnerName}.`, time: App.nowTime() }] };
+          chats.unshift(c);
+        }
+        if (initMsg) { c.messages.push({ from: 'me', text: initMsg, time: App.nowTime() }); c.updatedAt = Date.now(); }
+        SupabaseService.set('chats', chats);
+        this.open(id);
+      },
+
+      open(id) {
+        this.activeId = id;
+        const chats = SupabaseService.get('chats');
+        const c = chats.find(x => x.id === id);
+        if (!c) return;
+        c.unread = 0;
+        SupabaseService.set('chats', chats);
+        App.updateBadges();
+
+        App.showModal(`
+          <div class="p-3.5 agro-gradient text-white flex justify-between items-center shrink-0">
+            <div class="min-w-0"><div class="font-bold text-sm truncate">${App.esc(c.partnerName)}</div><div class="text-[11px] text-agro-goldLight truncate">${App.esc(c.contextTitle)}</div></div>
+            <button onclick="ChatModule.activeId=null; App.closeModal()" class="w-8 h-8 rounded-full bg-white/15 font-bold">✕</button>
+          </div>
+          <div id="chat-box" class="flex-1 overflow-y-auto p-3.5 space-y-2 bg-agro-cream min-h-[240px]">
+            ${c.messages.map(m => `
+              <div class="flex ${m.from === 'me' ? 'justify-end' : 'justify-start'}">
+                <div class="max-w-[82%] px-3 py-2 rounded-2xl text-xs ${m.from === 'me' ? 'agro-gradient text-white' : 'bg-white border border-agro-border'}">
+                  ${m.photo ? `<img src="${m.photo}" class="rounded-lg mb-1 max-h-40 object-cover" />` : ''}
+                  ${m.text ? `<div>${App.esc(m.text)}</div>` : ''}
+                  <div class="text-[9px] text-right opacity-65 mt-0.5">${m.time}</div>
+                </div>
+              </div>
+            `).join('')}
+          </div>
+          <div class="px-3 py-1.5 bg-white border-t border-agro-cream flex gap-1.5 overflow-x-auto no-scrollbar shrink-0">
+            ${AppConfig.QUICK_REPLIES.map(q => `<button onclick="ChatModule.send('${c.id}', '${q}')" class="shrink-0 px-2.5 py-1 rounded-full bg-agro-cream text-[11px] font-semibold">${q}</button>`).join('')}
+          </div>
+          <form onsubmit="event.preventDefault(); ChatModule.send('${c.id}', document.getElementById('chat-in').value)" class="p-2.5 bg-white border-t border-agro-border safe-bottom flex gap-2 shrink-0">
+            <label class="w-10 h-10 rounded-xl bg-agro-cream flex items-center justify-center cursor-pointer">📷<input type="file" accept="image/*" onchange="ChatModule.sendPhoto(event, '${c.id}')" class="hidden" /></label>
+            <input id="chat-in" type="text" placeholder="Сообщение..." class="flex-1 h-10 px-3 rounded-xl bg-agro-cream border border-agro-border" />
+            <button type="submit" class="px-3.5 h-10 rounded-xl gold-gradient text-agro-dark font-bold text-xs">Отпр.</button>
+          </form>
+        `);
+        const box = document.getElementById('chat-box');
+        if (box) box.scrollTop = box.scrollHeight;
+      },
+
+      send(id, text, photo = null) {
+        const clean = String(text || '').trim();
+        if (!clean && !photo) return;
+        const chats = SupabaseService.get('chats');
+        const c = chats.find(x => x.id === id);
+        if (!c) return;
+        c.messages.push({ from: 'me', text: clean, photo, time: App.nowTime() });
+        c.updatedAt = Date.now();
+        SupabaseService.set('chats', chats);
+        this.open(id);
+        setTimeout(() => {
+          const all = SupabaseService.get('chats');
+          const t = all.find(x => x.id === id);
+          if (!t) return;
+          t.messages.push({ from: 'partner', text: 'Принято! Подтверждаю, можем обсудить детали и оформить документы.', time: App.nowTime() });
+          if (this.activeId !== id) t.unread = (t.unread || 0) + 1;
+          SupabaseService.set('chats', all);
+          App.updateBadges();
+          if (this.activeId === id) this.open(id);
+        }, 1000);
+      },
+
+      async sendPhoto(e, id) {
+        const p = await MediaService.processPhotos(e.target.files, [], 1);
+        if (p[0]) this.send(id, '', p[0]);
+      }
+    };
+
+    const ReviewModule = {
+      rating: 5,
+      getStats(id, fbAvg = 4.9, fbCnt = 0) {
+        const r = SupabaseService.get('reviews').filter(x => x.targetId === id);
+        if (!r.length) return { avg: fbAvg.toFixed(1), count: fbCnt };
+        return { avg: (r.reduce((s, x) => s + x.rating, 0) / r.length).toFixed(1), count: r.length };
+      },
+      open(id, name) {
+        const revs = SupabaseService.get('reviews').filter(x => x.targetId === id);
+        App.showModal(`
+          <div class="p-4 agro-gradient text-white flex justify-between items-center shrink-0">
+            <h3 class="font-extrabold text-sm">Отзывы: ${App.esc(name)}</h3>
+            <button onclick="App.closeModal()" class="w-8 h-8 rounded-full bg-white/15 font-bold">✕</button>
+          </div>
+          <div class="p-4 overflow-y-auto flex-1 space-y-3 safe-bottom">
+            <form onsubmit="ReviewModule.submit(event, '${id}', '${App.esc(name)}')" class="bg-white p-3 rounded-2xl border border-agro-border space-y-2">
+              <div class="flex gap-1">${[1, 2, 3, 4, 5].map(st => `<button type="button" onclick="ReviewModule.rating=${st}; ReviewModule.open('${id}', '${App.esc(name)}')" class="text-2xl ${st <= this.rating ? 'text-agro-gold' : 'text-gray-300'}">★</button>`).join('')}</div>
+              <textarea name="text" required rows="2" placeholder="Ваш отзыв..." class="w-full p-2.5 rounded-xl bg-agro-cream border border-agro-border"></textarea>
+              <button type="submit" class="w-full py-2 rounded-xl gold-gradient text-agro-dark text-xs font-extrabold">Опубликовать</button>
+            </form>
+            ${revs.map(r => `<div class="bg-white p-3 rounded-2xl border border-agro-border text-xs"><div class="flex justify-between font-bold"><span>${App.esc(r.authorName)}</span><span class="text-agro-gold">${'★'.repeat(r.rating)}</span></div><p class="mt-1">${App.esc(r.text)}</p></div>`).join('')}
+          </div>
+        `);
+      },
+      submit(e, id, name) {
+        e.preventDefault();
+        SupabaseService.push('reviews', { id: 'rev_' + Date.now(), targetId: id, authorName: TelegramAuthService.user.name, rating: this.rating, text: new FormData(e.target).get('text'), date: 'Только что' });
+        App.toast('Отзыв опубликован!');
+        this.open(id, name);
+      }
+    };
+
+    /* =========================================================================
+     * 12. CabinetModule & AdminModule (PIN: 7777 + Supabase)
+     * ========================================================================= */
+    const CabinetModule = {
+      subtab: 'bookings', // bookings | orders | my_ads | favs
+
+      render() {
+        const u = TelegramAuthService.user;
+        const myAds = SupabaseService.get('listings').filter(a => a.sellerId === u.id);
+        const favs = SupabaseService.get('listings').filter(a => SupabaseService.get('favorites').includes(a.id));
+        const orders = SupabaseService.get('orders');
+        const vbs = SupabaseService.get('vetBookings');
+        const trs = SupabaseService.get('transportRequests');
+        const abs = SupabaseService.get('agroBookings');
+
+        return `
+          <div class="agro-gradient text-white rounded-2xl p-4 mb-3 shadow-md flex items-center justify-between">
+            <div>
+              <div class="font-extrabold text-sm">${App.esc(u.name)} ${u.pro ? '<span class="px-1.5 py-0.5 rounded bg-agro-gold text-agro-dark text-[9px]">PRO</span>' : ''}</div>
+              <div class="text-xs text-white/80">${App.esc(u.role)} • ${App.esc(u.region)}</div>
+            </div>
+            <button onclick="TelegramAuthService.save({...TelegramAuthService.user, pro: !TelegramAuthService.user.pro}); App.render()" class="px-3 py-1.5 rounded-xl gold-gradient text-agro-dark text-xs font-extrabold">${u.pro ? 'PRO ✓' : 'PRO'}</button>
+          </div>
+
+          <button onclick="AdminModule.openPin()" class="w-full mb-3 p-3 rounded-2xl bg-white border border-agro-dark/20 flex items-center justify-between shadow-sm">
+            <span class="text-xs font-extrabold text-agro-dark">🛡️ Панель администратора (PIN: 7777) • Supabase</span>
+            <span class="text-xs font-bold text-agro-gold">Войти →</span>
+          </button>
+
+          <div class="grid grid-cols-4 gap-1 bg-white p-1 rounded-2xl border border-agro-border mb-3">
+            <button onclick="CabinetModule.subtab='bookings'; App.render()" class="py-2 rounded-xl text-[11px] font-bold ${this.subtab === 'bookings' ? 'agro-gradient text-white' : 'text-agro-muted'}">Заявки (${vbs.length + trs.length + abs.length})</button>
+            <button onclick="CabinetModule.subtab='orders'; App.render()" class="py-2 rounded-xl text-[11px] font-bold ${this.subtab === 'orders' ? 'agro-gradient text-white' : 'text-agro-muted'}">Заказы (${orders.length})</button>
+            <button onclick="CabinetModule.subtab='my_ads'; App.render()" class="py-2 rounded-xl text-[11px] font-bold ${this.subtab === 'my_ads' ? 'agro-gradient text-white' : 'text-agro-muted'}">Мои (${myAds.length})</button>
+            <button onclick="CabinetModule.subtab='favs'; App.render()" class="py-2 rounded-xl text-[11px] font-bold ${this.subtab === 'favs' ? 'agro-gradient text-white' : 'text-agro-muted'}">Избр. (${favs.length})</button>
+          </div>
+
+          ${this.subtab === 'bookings' ? `
+            <div class="space-y-2">
+              ${vbs.map(b => `<div class="bg-white p-3 rounded-2xl border border-agro-border text-xs"><div class="font-bold">🩺 ${App.esc(b.vetName)} • ${App.esc(b.service)}</div><div class="text-agro-muted">${b.date} • ${b.species} (${b.headCount} гол.) • <b>${b.status}</b></div></div>`).join('')}
+              ${trs.map(t => `<div class="bg-white p-3 rounded-2xl border border-agro-border text-xs"><div class="font-bold">🚛 ${App.esc(t.carrierName)}</div><div class="text-agro-muted">${App.esc(t.from)} → ${App.esc(t.to)} • ${t.species} (${t.heads} гол.) • <b>${t.status}</b></div></div>`).join('')}
+              ${abs.map(a => `<div class="bg-white p-3 rounded-2xl border border-agro-border text-xs"><div class="font-bold">👨‍🌾 ${App.esc(a.agroName)}</div><div class="text-agro-muted">${a.date} • <b>${a.status}</b></div></div>`).join('')}
+              ${(vbs.length + trs.length + abs.length === 0) ? `<div class="bg-white p-6 rounded-2xl text-center text-xs text-agro-muted border border-agro-border">Активных заявок пока нет</div>` : ''}
+            </div>
+          ` : this.subtab === 'orders' ? `
+            <div class="space-y-2">
+              ${orders.length === 0 ? `<div class="bg-white p-6 rounded-2xl text-center text-xs text-agro-muted border border-agro-border">Заказов в магазине пока нет</div>` : orders.map(o => `<div class="bg-white p-3 rounded-2xl border border-agro-border text-xs"><div class="flex justify-between font-bold"><span>Заказ №${o.id.slice(-4)}</span><span class="text-agro-green">${App.fmt(o.total)} ₽</span></div><div class="text-agro-muted">${o.date} • ${App.esc(o.region)} • ${o.status}</div></div>`).join('')}
+            </div>
+          ` : this.subtab === 'my_ads' ? `
+            <div class="grid grid-cols-2 gap-2">${myAds.length ? myAds.map(a => HomeModule.renderCard(a, false)).join('') : `<div class="col-span-2 bg-white p-6 rounded-2xl text-center text-xs text-agro-muted border border-agro-border">У вас пока нет объявлений</div>`}</div>
+          ` : `
+            <div class="grid grid-cols-2 gap-2">${favs.length ? favs.map(a => HomeModule.renderCard(a, true)).join('') : `<div class="col-span-2 bg-white p-6 rounded-2xl text-center text-xs text-agro-muted border border-agro-border">Избранное пусто</div>`}</div>
+          `}
+        `;
+      },
+
+      openNotificationsModal() {
+        const list = SupabaseService.get('notifications');
+        SupabaseService.set('notifications', list.map(n => ({ ...n, read: true })));
+        App.updateBadges();
+        App.showModal(`
+          <div class="p-4 bg-white border-b border-agro-border flex justify-between items-center"><h3 class="font-extrabold text-base">Уведомления</h3><button onclick="App.closeModal()" class="w-8 h-8 rounded-full bg-agro-cream font-bold">✕</button></div>
+          <div class="p-4 space-y-2 overflow-y-auto safe-bottom">
+            ${list.map(n => `<div class="bg-white p-3 rounded-2xl border border-agro-border text-xs"><div class="font-bold">${App.esc(n.title)}</div><div class="text-agro-muted mt-0.5">${App.esc(n.text)}</div></div>`).join('')}
+          </div>
+        `);
+      }
+    };
+
+    const AdminModule = {
+      unlocked: false,
+      tab: 'mod', // mod | supabase | complaints
+
+      openPin() {
+        if (this.unlocked) return this.open();
+        App.showModal(`
+          <div class="p-5 bg-white space-y-3 safe-bottom">
+            <div class="flex justify-between items-center"><h3 class="font-extrabold text-base">🛡️ Админ-панель</h3><button onclick="App.closeModal()" class="w-8 h-8 rounded-full bg-agro-cream font-bold">✕</button></div>
+            <p class="text-xs text-agro-muted">PIN-код администратора: <b>7777</b></p>
+            <form onsubmit="event.preventDefault(); if(this.pin.value==='7777'){AdminModule.unlocked=true; AdminModule.open();} else App.toast('Неверный PIN','error')" class="space-y-3">
+              <input name="pin" type="password" inputmode="numeric" required placeholder="Введите PIN" class="w-full h-12 px-4 rounded-xl bg-agro-cream border border-agro-border text-center font-extrabold tracking-widest" />
+              <button type="submit" class="w-full h-12 rounded-xl agro-gradient text-white font-bold text-sm">Войти</button>
+            </form>
+          </div>
+        `);
+      },
+
+      open() {
+        const ads = SupabaseService.get('listings');
+        const cmps = SupabaseService.get('complaints');
+        const cfg = SupabaseService.config || { url: '', key: '' };
+
+        App.showModal(`
+          <div class="p-4 agro-gradient text-white flex justify-between items-center shrink-0">
+            <div><h3 class="font-extrabold text-sm">🛡️ Панель администратора</h3><p class="text-[10px] text-agro-goldLight">Supabase: ${SupabaseService.connected ? 'Подключён' : 'Локальный режим'}</p></div>
+            <button onclick="App.closeModal()" class="w-8 h-8 rounded-full bg-white/15 font-bold">✕</button>
+          </div>
+          <div class="flex gap-1 p-2 bg-white border-b border-agro-border shrink-0">
+            <button onclick="AdminModule.tab='mod'; AdminModule.open()" class="flex-1 py-1.5 rounded-xl text-xs font-bold ${this.tab === 'mod' ? 'agro-gradient text-white' : 'bg-agro-cream'}">Модерация (${ads.length})</button>
+            <button onclick="AdminModule.tab='complaints'; AdminModule.open()" class="flex-1 py-1.5 rounded-xl text-xs font-bold ${this.tab === 'complaints' ? 'agro-gradient text-white' : 'bg-agro-cream'}">Жалобы (${cmps.length})</button>
+            <button onclick="AdminModule.tab='supabase'; AdminModule.open()" class="flex-1 py-1.5 rounded-xl text-xs font-bold ${this.tab === 'supabase' ? 'agro-gradient text-white' : 'bg-agro-cream'}">Supabase & SQL</button>
+          </div>
+          <div class="p-4 overflow-y-auto flex-1 space-y-2.5 safe-bottom">
+            ${this.tab === 'mod' ? ads.map(a => `
+              <div class="bg-white p-3 rounded-2xl border border-agro-border space-y-2 text-xs">
+                <div class="font-bold truncate">${App.esc(a.title)}</div>
+                <div class="flex gap-1.5">
+                  <button onclick="AdminModule.toggle('${a.id}', 'vetVerified')" class="flex-1 py-1.5 rounded-lg ${a.vetVerified ? 'bg-emerald-100 text-emerald-900' : 'bg-agro-cream'} font-bold">✓ Вет</button>
+                  <button onclick="AdminModule.toggle('${a.id}', 'vip')" class="flex-1 py-1.5 rounded-lg ${a.vip ? 'gold-gradient text-agro-dark' : 'bg-agro-cream'} font-bold">VIP</button>
+                  <button onclick="AdminModule.del('${a.id}')" class="px-3 py-1.5 rounded-lg bg-red-50 text-agro-red font-bold">✕</button>
+                </div>
+              </div>
+            `).join('') : this.tab === 'complaints' ? (cmps.length === 0 ? `<div class="text-center text-xs text-agro-muted py-6">Жалоб нет</div>` : cmps.map(c => `
+              <div class="bg-white p-3 rounded-2xl border border-agro-border text-xs"><div class="font-bold">${App.esc(c.adTitle)}</div><div class="text-agro-red">${App.esc(c.reason)}</div></div>
+            `).join('')) : `
+              <form onsubmit="AdminModule.saveSupa(event)" class="bg-white p-3.5 rounded-2xl border border-agro-border space-y-2">
+                <div class="text-xs font-extrabold">Подключение Supabase REST API</div>
+                <input name="url" value="${App.esc(cfg.url)}" placeholder="https://xxxx.supabase.co" class="w-full h-10 px-3 rounded-xl bg-agro-cream border border-agro-border text-xs" />
+                <input name="key" value="${App.esc(cfg.key)}" placeholder="Supabase anon public key" class="w-full h-10 px-3 rounded-xl bg-agro-cream border border-agro-border text-xs" />
+                <button type="submit" class="w-full py-2.5 rounded-xl agro-gradient text-white text-xs font-bold">Сохранить и подключить</button>
+              </form>
+              <button onclick="App.copy(AppConfig.SUPABASE_SQL, 'SQL-миграция скопирована')" class="w-full py-2.5 rounded-xl gold-gradient text-agro-dark text-xs font-extrabold">📋 Скопировать SQL-миграцию (livestock_details)</button>
+              <button onclick="App.copy(JSON.stringify(SupabaseService.data), 'JSON бэкап скопирован')" class="w-full py-2.5 rounded-xl bg-white border border-agro-border text-xs font-bold">⬇ Экспорт базы данных (JSON)</button>
+            `}
+          </div>
+        `);
+      },
+
+      toggle(id, field) {
+        SupabaseService.set('listings', SupabaseService.get('listings').map(a => a.id === id ? { ...a, [field]: !a[field] } : a));
+        this.open(); App.render();
+      },
+      del(id) {
+        SupabaseService.set('listings', SupabaseService.get('listings').filter(a => a.id !== id));
+        this.open(); App.render();
+      },
+      saveSupa(e) {
+        e.preventDefault();
+        const fd = new FormData(e.target);
+        const cfg = { url: String(fd.get('url')).trim(), key: String(fd.get('key')).trim() };
+        localStorage.setItem(SupabaseService.CFG_KEY, JSON.stringify(cfg));
+        SupabaseService.config = cfg;
+        SupabaseService.connected = Boolean(cfg.url && cfg.key);
+        App.toast('Настройки Supabase сохранены!');
+        this.open();
+      }
+    };
+
+    /* =========================================================================
+     * 13. CORE APP ROUTER & UTILITIES
+     * ========================================================================= */
+    const App = {
+      tab: 'home',
+
+      async init() {
+        await SupabaseService.init();
+        TelegramAuthService.init();
+        this.render();
+      },
+
+      navigate(tab) {
+        TelegramAuthService.haptic('light');
+        this.tab = tab;
+        window.scrollTo({ top: 0, behavior: 'smooth' });
+        this.render();
+      },
+
+      openLivestock(subtab) {
+        LivestockHubModule.subtab = subtab;
+        this.navigate('livestock');
+      },
+
+      render() {
+        this.updateBadges();
+        const root = document.getElementById('main-content');
+        if (this.tab === 'home') root.innerHTML = HomeModule.render();
+        else if (this.tab === 'livestock') root.innerHTML = LivestockHubModule.render();
+        else if (this.tab === 'create') root.innerHTML = CreateListingModule.render();
+        else if (this.tab === 'chats') root.innerHTML = ChatModule.render();
+        else if (this.tab === 'cabinet') root.innerHTML = CabinetModule.render();
+      },
+
+      updateBadges() {
+        const reg = document.getElementById('header-region-label');
+        if (reg) reg.textContent = HomeModule.state.region;
+
+        const cartCnt = SupabaseService.get('cart').reduce((s, i) => s + i.qty, 0);
+        const crb = document.getElementById('cart-badge');
+        if (crb) { crb.textContent = cartCnt; crb.classList.toggle('hidden', cartCnt === 0); }
+
+        const chatCnt = SupabaseService.get('chats').reduce((s, c) => s + (c.unread || 0), 0);
+        const cb = document.getElementById('chat-badge');
+        if (cb) { cb.textContent = chatCnt; cb.classList.toggle('hidden', chatCnt === 0); }
+
+        const notifCnt = SupabaseService.get('notifications').filter(n => !n.read).length;
+        const nb = document.getElementById('notif-badge');
+        if (nb) { nb.textContent = notifCnt; nb.classList.toggle('hidden', notifCnt === 0); }
+
+        document.querySelectorAll('.nav-btn').forEach(btn => {
+          const active = btn.getAttribute('data-nav') === this.tab;
+          btn.classList.toggle('text-agro-dark', active);
+          btn.classList.toggle('bg-agro-cream', active);
+          btn.classList.toggle('text-agro-muted', !active);
+        });
+      },
+
+      toggleFav(id) {
+        let f = SupabaseService.get('favorites');
+        f = f.includes(id) ? f.filter(x => x !== id) : [id, ...f];
+        SupabaseService.set('favorites', f);
+        App.toast(f.includes(id) ? 'Добавлено в избранное' : 'Удалено из избранного', 'info');
+        App.render();
+      },
+
+      showModal(html) {
+        document.getElementById('modal-container').innerHTML = html;
+        document.getElementById('modal-root').classList.remove('hidden');
+        document.body.style.overflow = 'hidden';
+      },
+
+      closeModal() {
+        document.getElementById('modal-root').classList.add('hidden');
+        document.body.style.overflow = '';
+      },
+
+      toast(msg, type = 'success') {
+        const c = document.getElementById('toast-container');
+        const el = document.createElement('div');
+        el.className = `pointer-events-auto px-4 py-2.5 rounded-2xl shadow-xl text-xs font-bold animate-fade-in ${type === 'error' ? 'bg-agro-red text-white' : type === 'info' ? 'bg-white text-agro-dark border border-agro-border' : 'bg-agro-dark text-white border border-agro-gold/40'}`;
+        el.textContent = msg;
+        c.appendChild(el);
+        setTimeout(() => { el.style.opacity = '0'; setTimeout(() => el.remove(), 220); }, 2300);
+      },
+
+      copy(text, label = 'Скопировано') {
+        try {
+          const ta = document.createElement('textarea');
+          ta.value = text; ta.style.position = 'fixed'; ta.style.opacity = '0';
+          document.body.appendChild(ta); ta.select(); document.execCommand('copy'); document.body.removeChild(ta);
+          this.toast(label);
+        } catch (e) { this.toast(label, 'info'); }
+      },
+
+      fmt(n) { return Number(n || 0).toLocaleString('ru-RU'); },
+      nowTime() { return new Date().toTimeString().slice(0, 5); },
+      esc(s) { return String(s || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;'); }
+    };
+
+    document.addEventListener('DOMContentLoaded', () => App.init());
+  </script>
+</body>
+</html>
