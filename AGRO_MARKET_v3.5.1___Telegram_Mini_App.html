@@ -1,0 +1,1917 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <title>AGRO MARKET v3.5.1 — Аграрная торговая площадка России</title>
+  <script src="https://telegram.org/js/telegram-web-app.js"></script>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          colors: {
+            agro: {
+              dark: '#0F3D2E', green: '#164A33', light: '#226B4A',
+              gold: '#C9A227', goldLight: '#E5C158', cream: '#F7F4EC',
+              card: '#FFFFFF', border: '#E4DEC9', ink: '#1A2420', muted: '#5D6B63', red: '#B91C1C'
+            }
+          }
+        }
+      }
+    };
+  </script>
+  <style>
+    html, body {
+      margin: 0; padding: 0; background: #F7F4EC; color: #1A2420;
+      font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+      overflow-x: hidden; -webkit-tap-highlight-color: transparent;
+      min-height: 100dvh;
+    }
+    .safe-top { padding-top: max(10px, env(safe-area-inset-top)); }
+    .safe-bottom { padding-bottom: max(10px, env(safe-area-inset-bottom)); }
+    .agro-grad { background: linear-gradient(135deg, #0F3D2E 0%, #164A33 60%, #1F5E42 100%); }
+    .gold-grad { background: linear-gradient(135deg, #C9A227 0%, #E5C158 100%); }
+    .no-scrollbar::-webkit-scrollbar { display: none; }
+    .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+    .app-shell { max-width: 520px; margin: 0 auto; min-height: 100dvh; display: flex; flex-direction: column; position: relative; }
+    .main-scroll { flex: 1; padding-bottom: calc(86px + env(safe-area-inset-bottom)); }
+    /* Bulletproof modal overlays: NEVER block clicks when closed */
+    .modal-backdrop {
+      display: none; pointer-events: none; position: fixed; inset: 0; z-index: 60;
+      background: rgba(15, 61, 46, 0.58); backdrop-filter: blur(3px);
+      align-items: flex-end; justify-content: center;
+    }
+    .modal-backdrop.open { display: flex; pointer-events: auto; }
+    .modal-sheet {
+      width: 100%; max-width: 520px; max-height: 92dvh; background: #F7F4EC;
+      border-radius: 24px 24px 0 0; overflow: hidden; display: flex; flex-direction: column;
+      box-shadow: 0 -10px 35px rgba(0,0,0,0.28); animation: slideUp .18s ease-out;
+    }
+    @keyframes slideUp { from { transform: translateY(24px); opacity: .7; } to { transform: translateY(0); opacity: 1; } }
+    .toast {
+      position: fixed; left: 50%; transform: translateX(-50%); top: max(14px, env(safe-area-inset-top));
+      z-index: 90; max-width: 92vw; padding: 10px 16px; border-radius: 14px; font-size: 12px;
+      font-weight: 700; color: #fff; background: #0F3D2E; box-shadow: 0 8px 24px rgba(0,0,0,0.25);
+      display: none; pointer-events: none;
+    }
+    .toast.show { display: block; }
+    .toast.err { background: #B91C1C; }
+    /* Print styles for Contracts PDF */
+    @media print {
+      body * { visibility: hidden !important; }
+      #print-area, #print-area * { visibility: visible !important; }
+      #print-area { position: fixed; left: 0; top: 0; width: 100%; background: #fff !important; color: #000 !important; padding: 16px; }
+    }
+  </style>
+</head>
+<body>
+  <div id="toast" class="toast"></div>
+  <div id="print-area" class="hidden"></div>
+
+  <div class="app-shell">
+    <!-- HEADER -->
+    <header class="agro-grad text-white safe-top px-3.5 pb-2.5 sticky top-0 z-30 shadow-md">
+      <div class="flex items-center justify-between gap-2">
+        <button type="button" data-action="nav" data-val="market" class="flex items-center gap-2 text-left active:opacity-80">
+          <div class="w-10 h-10 rounded-xl gold-grad flex items-center justify-center shadow shrink-0 text-xl">🌾</div>
+          <div>
+            <div class="font-extrabold text-[15px] tracking-wide leading-tight">AGRO <span class="text-agro-goldLight">MARKET</span></div>
+            <div class="text-[10px] text-white/80 flex items-center gap-1"><span id="net-dot" class="w-1.5 h-1.5 rounded-full bg-emerald-400"></span> РФ и СНГ • v3.5.1</div>
+          </div>
+        </button>
+        <div class="flex items-center gap-1.5">
+          <button type="button" data-action="open-region" class="px-2.5 py-1.5 rounded-xl bg-white/15 text-[11px] font-bold flex items-center gap-1 max-w-[135px]">
+            <span>📍</span><span id="hdr-region" class="truncate">Вся Россия</span>
+          </button>
+          <button type="button" data-action="open-notifs" class="relative w-9 h-9 rounded-xl bg-white/15 flex items-center justify-center text-base">
+            🔔<span id="hdr-notif" class="hidden absolute -top-1 -right-1 min-w-[16px] h-[16px] px-1 rounded-full bg-agro-gold text-agro-dark text-[9px] font-extrabold flex items-center justify-center">0</span>
+          </button>
+        </div>
+      </div>
+    </header>
+
+    <!-- LIVE OFFLINE STATUS BAR -->
+    <div id="offline-bar" class="hidden bg-amber-900 text-amber-50 px-3.5 py-2 text-[11px] font-bold flex items-center justify-between gap-2">
+      <span>📡 Нет связи — режим «В поле». Объявления сохраняются в память.</span>
+      <button type="button" data-action="nav" data-val="create" class="shrink-0 px-2.5 py-1 rounded-lg bg-agro-gold text-agro-dark font-extrabold">Черновики</button>
+    </div>
+
+    <!-- MAIN CONTENT -->
+    <main id="main" class="main-scroll px-3.5 pt-3.5"></main>
+
+    <!-- BOTTOM NAVIGATION (6 compact tabs, no text wrap) -->
+    <nav class="fixed bottom-0 left-1/2 -translate-x-1/2 w-full max-w-[520px] bg-white/95 backdrop-blur border-t border-agro-border z-40 safe-bottom shadow-[0_-4px_18px_rgba(15,61,46,0.08)]">
+      <div class="grid grid-cols-6 items-end px-1 pt-1.5">
+        <button type="button" data-action="nav" data-val="market" data-nav="market" class="flex flex-col items-center py-1 text-agro-muted">
+          <span class="text-lg leading-none">🏪</span><span class="text-[9.5px] font-bold mt-1 truncate">Рынок</span>
+        </button>
+        <button type="button" data-action="nav" data-val="services" data-nav="services" class="flex flex-col items-center py-1 text-agro-muted">
+          <span class="text-lg leading-none">🛠️</span><span class="text-[9.5px] font-bold mt-1 truncate">Сервисы</span>
+        </button>
+        <button type="button" data-action="nav" data-val="create" data-nav="create" class="relative flex flex-col items-center justify-center -mt-3.5 pb-1 active:scale-95">
+          <div class="w-11 h-11 rounded-2xl gold-grad text-agro-dark shadow-lg flex items-center justify-center border-2 border-white text-xl font-extrabold">+</div>
+          <span id="nav-draft" class="hidden absolute -top-1 right-1 min-w-[16px] h-[16px] px-1 rounded-full bg-amber-600 text-white text-[9px] font-extrabold flex items-center justify-center border border-white">0</span>
+          <span class="text-[9.5px] font-extrabold text-agro-dark mt-0.5 truncate">Подать</span>
+        </button>
+        <button type="button" data-action="nav" data-val="apps" data-nav="apps" class="flex flex-col items-center py-1 text-agro-muted">
+          <span class="text-lg leading-none">📱</span><span class="text-[9.5px] font-bold mt-1 truncate">Прилож.</span>
+        </button>
+        <button type="button" data-action="nav" data-val="chats" data-nav="chats" class="relative flex flex-col items-center py-1 text-agro-muted">
+          <span class="text-lg leading-none">💬</span>
+          <span id="nav-chat" class="hidden absolute top-0.5 right-2 min-w-[15px] h-[15px] px-1 rounded-full bg-agro-red text-white text-[9px] font-extrabold flex items-center justify-center">0</span>
+          <span class="text-[9.5px] font-bold mt-1 truncate">Чаты</span>
+        </button>
+        <button type="button" data-action="nav" data-val="cabinet" data-nav="cabinet" class="flex flex-col items-center py-1 text-agro-muted">
+          <span class="text-lg leading-none">👤</span><span class="text-[9.5px] font-bold mt-1 truncate">Кабинет</span>
+        </button>
+      </div>
+    </nav>
+  </div>
+
+  <!-- UNIVERSAL MODAL SHEET -->
+  <div id="modal-root" class="modal-backdrop" role="dialog" aria-modal="true">
+    <div id="modal-sheet" class="modal-sheet"></div>
+  </div>
+
+  <script>
+  (() => {
+    'use strict';
+
+    /* ==================== 1. CONFIG & CONSTANTS ==================== */
+    const CFG = {
+      VERSION: '3.5.1',
+      REGIONS_FO: {
+        'ЮФО и СКФО': ['Краснодарский край', 'Ростовская область', 'Ставропольский край', 'Волгоградская область'],
+        'ЦФО': ['Воронежская область', 'Белгородская область', 'Курская область', 'Тамбовская область', 'Московская область'],
+        'ПФО': ['Республика Татарстан', 'Республика Башкортостан', 'Саратовская область', 'Самарская область'],
+        'СФО и УФО': ['Алтайский край', 'Новосибирская область', 'Омская область', 'Тюменская область'],
+        'СНГ': ['Казахстан (Алматы)', 'Беларусь (Минск)']
+      },
+      AGRO_CATS: [
+        { id: 'machinery', n: 'Техника', e: '🚜' }, { id: 'grain', n: 'Зерно', e: '🌾' },
+        { id: 'seeds', n: 'Семена/СЗР', e: '🌱' }, { id: 'parts', n: 'Запчасти', e: '⚙️' },
+        { id: 'services', n: 'Услуги', e: '🛠️' }, { id: 'land', n: 'Земля', e: '🏞️' },
+        { id: 'feeds', n: 'Корма', e: '🌿' }, { id: 'transport', n: 'Перевозки', e: '🚛' },
+        { id: 'jobs', n: 'Работа', e: '👷' }, { id: 'other', n: 'Другое', e: '📦' }
+      ],
+      SPECIES: [
+        { id: 'cattle', n: 'КРС', e: '🐄' }, { id: 'sheep', n: 'Овцы', e: '🐑' },
+        { id: 'goats', n: 'Козы', e: '🐐' }, { id: 'pigs', n: 'Свиньи', e: '🐖' },
+        { id: 'poultry', n: 'Птица', e: '🐓' }, { id: 'horses', n: 'Лошади', e: '🐎' },
+        { id: 'rabbits', n: 'Кролики', e: '🐇' }, { id: 'other', n: 'Другие', e: '🐾' }
+      ],
+      SHOP_CATS: ['Все', 'Доильные аппараты', 'Кормушки', 'Поилки', 'Станки/Весы'],
+      FEED_TYPES: ['Все', 'Сено', 'Солома', 'Сенаж', 'Силос', 'Комбикорм'],
+      TENDER_CATS: ['Все', 'Зерно', 'Животные', 'Корма', 'Техника/Услуги', 'Удобрения'],
+      GB_CATS: ['Все', 'Удобрения', 'Семена/СЗР', 'Комбикорма'],
+      APP_CATS: ['Все', 'Бизнес', 'Утилиты', 'Боты', 'Сервисы', 'Игры'],
+      WORK_TYPES: ['Все', 'Уборка', 'Вспашка/Дискование', 'Посев', 'Опрыскивание'],
+      GRAIN_QUOTES: {
+        'Новороссийск CPT': [{ c: 'Пшеница 3 кл.', p: 17500, d: '+2.4%' }, { c: 'Пшеница 4 кл.', p: 16650, d: '+1.8%' }, { c: 'Ячмень', p: 14200, d: '+0.9%' }, { c: 'Подсолнечник', p: 41600, d: '+3.0%' }, { c: 'Соя', p: 43200, d: '+1.5%' }],
+        'Ростов-на-Дону': [{ c: 'Пшеница 3 кл.', p: 16350, d: '+2.0%' }, { c: 'Ячмень', p: 13300, d: '+0.5%' }, { c: 'Подсолнечник', p: 40200, d: '+2.7%' }],
+        'Воронеж (ЦФО)': [{ c: 'Пшеница 3 кл.', p: 15150, d: '+1.4%' }, { c: 'Кукуруза', p: 13650, d: '+0.4%' }, { c: 'Рапс', p: 44800, d: '+1.9%' }]
+      },
+      WEATHER_REGS: [
+        { n: 'Краснодарский край', lat: 45.035, lon: 38.975 }, { n: 'Ростовская область', lat: 47.235, lon: 39.701 },
+        { n: 'Воронежская область', lat: 51.672, lon: 39.184 }, { n: 'Ставропольский край', lat: 45.044, lon: 41.969 },
+        { n: 'Республика Татарстан', lat: 55.796, lon: 49.106 }, { n: 'Белгородская область', lat: 50.595, lon: 36.587 },
+        { n: 'Алтайский край', lat: 53.347, lon: 83.779 }, { n: 'Республика Башкортостан', lat: 54.738, lon: 55.972 },
+        { n: 'Саратовская область', lat: 51.533, lon: 46.034 }, { n: 'Московская область', lat: 55.755, lon: 37.617 }
+      ],
+      SEED_PRESETS: {
+        'Пшеница': { rate: 4.5, m1000: 42, germ: 92 }, 'Ячмень': { rate: 4.2, m1000: 45, germ: 90 },
+        'Кукуруза': { rate: 0.075, m1000: 290, germ: 95 }, 'Подсолнечник': { rate: 0.065, m1000: 65, germ: 92 },
+        'Соя': { rate: 0.65, m1000: 155, germ: 88 }
+      },
+      TARIFFS: [
+        { id: 'vip7', name: 'VIP-выделение лота (7 дн.)', rub: 290, stars: 150, kind: 'lot', desc: 'Золотая рамка + показ вверху каталога' },
+        { id: 'vip14', name: 'VIP-выделение лота (14 дн.)', rub: 490, stars: 250, kind: 'lot', desc: 'Выгодное продвижение на 2 недели' },
+        { id: 'vip30', name: 'VIP-выделение лота (30 дн.)', rub: 790, stars: 400, kind: 'lot', desc: 'Максимум просмотров на весь месяц' },
+        { id: 'top3', name: 'Поднятие в ТОП (3 дн.)', rub: 150, stars: 80, kind: 'lot', desc: 'Мгновенный подъём в начало ленты' },
+        { id: 'pro30', name: 'Подписка PRO (30 дн.)', rub: 990, stars: 500, kind: 'pro', desc: 'Безлимит лотов, бейдж PRO, аналитика' },
+        { id: 'biz90', name: 'Бизнес-профиль (90 дн.)', rub: 2490, stars: 1250, kind: 'biz', desc: 'Золотая галочка и приоритет в поиске' }
+      ],
+      SQL: `-- AGRO MARKET v3.5.1 Supabase SQL Migration
+create table if not exists listings (id text primary key, module text, category text, title text, price numeric, unit text, region text, seller_id text, seller_name text, vip boolean default false, vet_verified boolean default false, status text default 'active', created_at timestamptz default now());
+create table if not exists livestock_details (listing_id text primary key references listings(id) on delete cascade, species text, breed text, age_months int, gender text, quantity int, avg_weight_kg numeric, pricing_type text, mercury_vsd boolean, horriot_id text, pedigree boolean);
+create table if not exists tenders (id text primary key, title text, category text, buyer_id text, buyer_name text, region text, volume numeric, unit text, max_price numeric, deadline text, status text default 'open', winner_offer_id text);
+create table if not exists tender_offers (id text primary key, tender_id text references tenders(id) on delete cascade, seller_id text, seller_name text, price numeric, volume numeric, timeframe text, comment text);
+create table if not exists group_buys (id text primary key, title text, category text, supplier text, region text, target_volume numeric, collected_volume numeric, unit text, retail_price numeric, wholesale_price numeric, closing_date text, status text default 'open');
+create table if not exists group_buy_joins (id text primary key, group_buy_id text references group_buys(id) on delete cascade, user_id text, user_name text, volume numeric, created_at timestamptz default now());
+create table if not exists payment_requests (id text primary key, user_id text, user_name text, tariff_id text, target_ad_id text, method text, amount numeric, currency text, receipt_img text, status text default 'pending', created_at timestamptz default now());
+create table if not exists owner_apps (id text primary key, name text, category text, url text, short_desc text, icon_emoji text, icon_img text, badge text, pinned boolean default false, active boolean default true, launches int default 0);
+create table if not exists app_settings (key text primary key, value jsonb);`
+    };
+
+    const allRegions = () => ['Вся Россия', ...Object.values(CFG.REGIONS_FO).flat()];
+    const esc = s => String(s ?? '').replace(/[&<>"']/g, m => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[m]));
+    const fmt = n => new Intl.NumberFormat('ru-RU').format(Math.round(Number(n) || 0));
+    const nowTime = () => new Date().toLocaleTimeString('ru-RU', { hour: '2-digit', minute: '2-digit' });
+    const fmtDate = d => d ? new Date(d).toLocaleDateString('ru-RU') : new Date().toLocaleDateString('ru-RU');
+
+    function svgImg(bg, emoji, t1, t2) {
+      const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="480" height="320"><defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stop-color="${bg}"/><stop offset="100%" stop-color="#0F3D2E"/></linearGradient></defs><rect width="480" height="320" fill="url(#g)"/><circle cx="410" cy="60" r="90" fill="#C9A227" opacity=".16"/><text x="240" y="145" font-size="82" text-anchor="middle">${emoji}</text><text x="240" y="215" font-family="sans-serif" font-weight="800" font-size="22" fill="#FFFFFF" text-anchor="middle">${esc(t1).slice(0, 26)}</text><text x="240" y="248" font-family="sans-serif" font-size="14" fill="#E5C158" text-anchor="middle">${esc(t2).slice(0, 32)}</text></svg>`;
+      return 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg);
+    }
+
+    function compressImg(file, maxW = 720) {
+      return new Promise((res, rej) => {
+        const rd = new FileReader();
+        rd.onerror = () => rej(new Error('Read error'));
+        rd.onload = () => {
+          const img = new Image();
+          img.onerror = () => rej(new Error('Image error'));
+          img.onload = () => {
+            const k = Math.min(1, maxW / Math.max(img.width, img.height, 1));
+            const c = document.createElement('canvas');
+            c.width = Math.max(1, Math.round(img.width * k));
+            c.height = Math.max(1, Math.round(img.height * k));
+            c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
+            res(c.toDataURL('image/jpeg', 0.65));
+          };
+          img.src = rd.result;
+        };
+        rd.readAsDataURL(file);
+      });
+    }
+
+    function copyText(txt, msg = 'Скопировано!') {
+      try {
+        const ta = document.createElement('textarea');
+        ta.value = txt; ta.style.cssText = 'position:fixed;opacity:0;left:-9999px';
+        document.body.appendChild(ta); ta.focus(); ta.select();
+        document.execCommand('copy');
+        document.body.removeChild(ta);
+        toast(msg);
+      } catch (e) { toast('Не удалось скопировать', 'err'); }
+    }
+
+    let toastTimer = null;
+    function toast(msg, type = 'ok') {
+      const el = document.getElementById('toast');
+      if (!el) return;
+      el.textContent = msg;
+      el.className = 'toast show' + (type === 'err' ? ' err' : '');
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => { el.className = 'toast'; }, 2600);
+    }
+
+    /* ==================== 2. SAFE SERVICES (TG, SEC, SUPA, DRAFTS) ==================== */
+    const TG = {
+      api: null,
+      init() {
+        try {
+          if (window.Telegram && window.Telegram.WebApp) {
+            this.api = window.Telegram.WebApp;
+            this.api.ready();
+            this.api.expand();
+            try { this.api.setHeaderColor('#0F3D2E'); } catch (e) {}
+          }
+        } catch (e) {}
+      },
+      haptic(type = 'light') {
+        try {
+          if (!this.api || !this.api.HapticFeedback) return;
+          if (type === 'success' || type === 'error') this.api.HapticFeedback.notificationOccurred(type);
+          else this.api.HapticFeedback.impactOccurred(type);
+        } catch (e) {}
+      },
+      openUrl(url) {
+        if (!url) return;
+        try {
+          if (this.api) {
+            if (/^https?:\/\/(t\.me|telegram\.me)\//i.test(url) && this.api.openTelegramLink) return this.api.openTelegramLink(url);
+            if (this.api.openLink) return this.api.openLink(url);
+          }
+        } catch (e) {}
+        window.open(url, '_blank', 'noopener,noreferrer');
+      }
+    };
+
+    const SEC = {
+      KEY: 'agro_sec_v351',
+      s: { pin: '7777', changed: false, secret: 'урожай', updated: '' },
+      unlocked: false,
+      init() {
+        try { const r = localStorage.getItem(this.KEY); if (r) this.s = Object.assign(this.s, JSON.parse(r)); } catch (e) {}
+      },
+      save() { try { localStorage.setItem(this.KEY, JSON.stringify(this.s)); } catch (e) {} },
+      verify(code) { return String(code) === String(this.s.pin); },
+      change(cur, nxt, secret) {
+        if (!this.verify(cur)) return { ok: false, msg: 'Неверный текущий PIN' };
+        if (!/^\d{4,8}$/.test(nxt)) return { ok: false, msg: 'PIN должен содержать 4–8 цифр' };
+        this.s.pin = nxt; this.s.changed = true;
+        if (secret && secret.trim()) this.s.secret = secret.trim().toLowerCase();
+        this.s.updated = fmtDate();
+        this.save();
+        return { ok: true, msg: 'Новый PIN сохранён!' };
+      },
+      recover(word, nxt) {
+        if (String(word).trim().toLowerCase() !== String(this.s.secret).toLowerCase()) return { ok: false, msg: 'Неверное секретное слово' };
+        if (!/^\d{4,8}$/.test(nxt)) return { ok: false, msg: 'Новый PIN: 4–8 цифр' };
+        this.s.pin = nxt; this.s.changed = true; this.s.updated = fmtDate();
+        this.save();
+        return { ok: true, msg: 'PIN восстановлен!' };
+      }
+    };
+
+    const SUPA = {
+      KEY: 'agro_supa_v351',
+      cfg: { url: '', key: '' },
+      init() { try { const r = localStorage.getItem(this.KEY); if (r) this.cfg = JSON.parse(r); } catch (e) {} },
+      save(url, key) { this.cfg = { url: (url || '').trim(), key: (key || '').trim() }; try { localStorage.setItem(this.KEY, JSON.stringify(this.cfg)); } catch (e) {} },
+      async test() {
+        if (!this.cfg.url || !this.cfg.key) return { ok: false, msg: 'Заполните URL и Anon Key' };
+        const ctrl = new AbortController();
+        const tmr = setTimeout(() => ctrl.abort(), 5000);
+        try {
+          const res = await fetch(this.cfg.url.replace(/\/$/, '') + '/rest/v1/listings?select=id&limit=1', {
+            headers: { apikey: this.cfg.key, Authorization: 'Bearer ' + this.cfg.key }, signal: ctrl.signal
+          });
+          clearTimeout(tmr);
+          return res.ok ? { ok: true, msg: 'Supabase подключён!' } : { ok: false, msg: 'Ошибка HTTP ' + res.status };
+        } catch (e) { clearTimeout(tmr); return { ok: false, msg: 'Ошибка сети: ' + (e.name === 'AbortError' ? 'таймаут 5с' : e.message) }; }
+      }
+    };
+
+    const DRAFTS = {
+      DB_NAME: 'AgroMarketDraftsV351', STORE: 'drafts', LS_KEY: 'agro_drafts_v351',
+      db: null, idbOk: false, list: [],
+      async init() {
+        try {
+          if (typeof indexedDB !== 'undefined') {
+            this.db = await new Promise((res, rej) => {
+              const req = indexedDB.open(this.DB_NAME, 1);
+              req.onupgradeneeded = e => { if (!e.target.result.objectStoreNames.contains(this.STORE)) e.target.result.createObjectStore(this.STORE, { keyPath: 'id' }); };
+              req.onsuccess = e => res(e.target.result);
+              req.onerror = () => rej();
+            });
+            this.idbOk = true;
+            this.list = await new Promise(res => {
+              const tx = this.db.transaction(this.STORE, 'readonly').objectStore(this.STORE).getAll();
+              tx.onsuccess = () => res((tx.result || []).sort((a, b) => b.at - a.at));
+              tx.onerror = () => res([]);
+            });
+            return;
+          }
+        } catch (e) {}
+        try { this.list = JSON.parse(localStorage.getItem(this.LS_KEY) || '[]'); } catch (e) { this.list = []; }
+      },
+      async save(draft) {
+        const idx = this.list.findIndex(d => d.id === draft.id);
+        if (idx >= 0) this.list[idx] = draft; else this.list.unshift(draft);
+        if (this.db) {
+          try {
+            await new Promise((res, rej) => {
+              const tx = this.db.transaction(this.STORE, 'readwrite');
+              tx.objectStore(this.STORE).put(draft);
+              tx.oncomplete = res; tx.onerror = rej;
+            });
+            return;
+          } catch (e) {}
+        }
+        try { localStorage.setItem(this.LS_KEY, JSON.stringify(this.list)); } catch (e) {}
+      },
+      async remove(id) {
+        this.list = this.list.filter(d => d.id !== id);
+        if (this.db) {
+          try {
+            await new Promise(res => {
+              const tx = this.db.transaction(this.STORE, 'readwrite');
+              tx.objectStore(this.STORE).delete(id);
+              tx.oncomplete = res;
+            });
+            return;
+          } catch (e) {}
+        }
+        try { localStorage.setItem(this.LS_KEY, JSON.stringify(this.list)); } catch (e) {}
+      }
+    };
+
+    /* ==================== 3. STORE & SEED DATA ==================== */
+    function buildSeed() {
+      const now = Date.now();
+      let tgUser = null;
+      try { tgUser = window.Telegram?.WebApp?.initDataUnsafe?.user || null; } catch (e) {}
+      return {
+        user: {
+          id: tgUser ? ('tg_' + tgUser.id) : 'u_me',
+          name: tgUser ? [tgUser.first_name, tgUser.last_name].filter(Boolean).join(' ') : 'Алексей Громов',
+          username: tgUser?.username ? ('@' + tgUser.username) : '@gromov_agro',
+          role: 'Фермер / КФХ', company: 'КФХ «Золотая Нива»', inn: '231104928172',
+          region: 'Краснодарский край', phone: '+7 (918) 555-20-30',
+          address: 'Краснодарский край, ст. Динская', pro: false, business: false
+        },
+        listings: [
+          {
+            id: 'ls_1', mod: 'livestock', cat: 'livestock', title: 'Нетели Голштинской породы (плем.)',
+            price: 185000, unit: '₽/гол', region: 'Краснодарский край',
+            desc: 'Высокоудойная линия (9500+ л/лактация). Полный пакет ФГИС Меркурий, бирки Хорриот, вакцинация.',
+            sellerId: 'u_s1', sellerName: 'Племзавод «Кубань-Молоко»', sellerInn: '2310098765', phone: '+7 (918) 400-11-22',
+            vip: true, vetVerified: true, status: 'active', at: now - 3600000,
+            photos: [svgImg('#164A33', '🐄', 'Голштинские нетели', 'ФГИС Меркурий • Плем.')],
+            videoUrl: 'https://t.me/agromarket_demo_video',
+            ls: { species: 'cattle', breed: 'Голштинская', age: 20, gender: 'Самка', qty: 18, weight: 520, pricing: 'head', mercury: true, horriot: 'RU230001849201', pedigree: true }
+          },
+          {
+            id: 'ls_2', mod: 'livestock', cat: 'livestock', title: 'Бараны Дорпер (чистопородные, партия)',
+            price: 42000, unit: '₽/гол', region: 'Ставропольский край',
+            desc: 'Мясное направление, быстрый набор веса. Оформляем эВСД «Меркурий», помощь с погрузкой.',
+            sellerId: 'u_s2', sellerName: 'КФХ «Степной Дорпер»', sellerInn: '2635012345', phone: '+7 (928) 333-44-55',
+            vip: true, vetVerified: true, status: 'active', at: now - 7200000,
+            photos: [svgImg('#1F5E42', '🐑', 'Бараны Дорпер', 'Ставрополь • эВСД')], videoUrl: '',
+            ls: { species: 'sheep', breed: 'Дорпер', age: 10, gender: 'Самец', qty: 35, weight: 68, pricing: 'head', mercury: true, horriot: 'RU260004412008', pedigree: true }
+          },
+          {
+            id: 'ls_3', mod: 'livestock', cat: 'livestock', title: 'Бычки Абердин-Ангус на откорм',
+            price: 310, unit: '₽/кг ж.в.', region: 'Воронежская область',
+            desc: 'Мраморная говядина, здоровое поголовье, пастбищное содержание. Вес 280–320 кг.',
+            sellerId: 'u_s3', sellerName: 'ООО «Черноземье-Мясо»', sellerInn: '3664099881', phone: '+7 (903) 777-88-99',
+            vip: false, vetVerified: true, status: 'active', at: now - 14000000,
+            photos: [svgImg('#0F3D2E', '🐂', 'Абердин-Ангус', '310 ₽/кг живого веса')], videoUrl: '',
+            ls: { species: 'cattle', breed: 'Абердин-Ангус', age: 11, gender: 'Самец', qty: 40, weight: 300, pricing: 'kg', mercury: true, horriot: 'RU360008819200', pedigree: false }
+          },
+          {
+            id: 'ag_1', mod: 'agro', cat: 'machinery', title: 'Трактор МТЗ-82.1 Беларус (2022 г.)',
+            price: 2150000, unit: '₽', region: 'Ростовская область',
+            desc: 'Наработка 950 м/ч, ПСМ оригинал, один хозяин. Полностью обслужен, готов к выходу в поле.',
+            sellerId: 'u_s1', sellerName: 'АгроТехЮг', sellerInn: '6165011223', phone: '+7 (918) 400-11-22',
+            vip: true, vetVerified: false, status: 'active', at: now - 5400000,
+            photos: [svgImg('#164A33', '🚜', 'МТЗ-82.1 (2022)', '950 м/ч • ПСМ')], videoUrl: '', ls: null
+          },
+          {
+            id: 'ag_2', mod: 'agro', cat: 'grain', title: 'Пшеница озимая 3 класс (клейковина 24%)',
+            price: 16200, unit: '₽/т', region: 'Краснодарский край',
+            desc: 'Объём 450 тонн, влажность 12.8%, натура 785 г/л. Погрузка с тока, протокол испытаний.',
+            sellerId: 'u_s3', sellerName: 'ООО «КубаньЗерно»', sellerInn: '2311055667', phone: '+7 (903) 777-88-99',
+            vip: false, vetVerified: false, status: 'active', at: now - 18000000,
+            photos: [svgImg('#7A5C12', '🌾', 'Пшеница 3 класс', '450 т • Клейковина 24%')], videoUrl: '', ls: null
+          },
+          {
+            id: 'ag_3', mod: 'agro', cat: 'seeds', title: 'Селитра аммиачная (биг-бэги 1000 кг)',
+            price: 29800, unit: '₽/т', region: 'Белгородская область',
+            desc: 'ГОСТ 2-2013, прямые поставки с завода. Доставка по ЦФО и ЮФО.',
+            sellerId: 'u_s2', sellerName: 'АгроХимСнаб', sellerInn: '3123044556', phone: '+7 (928) 333-44-55',
+            vip: false, vetVerified: false, status: 'active', at: now - 22000000,
+            photos: [svgImg('#1B4D3E', '🌱', 'Селитра аммиачная', 'Биг-бэги 1000 кг')], videoUrl: '', ls: null
+          }
+        ],
+        shop: [
+          { id: 'sh_1', cat: 'Доильные аппараты', name: 'Доильный аппарат «Фермер-200» (нерж.)', price: 34900, region: 'Краснодарский край', img: svgImg('#164A33', '🥛', 'Фермер-200', 'Доильный аппарат') },
+          { id: 'sh_2', cat: 'Поилки', name: 'Поилка групповая с подогревом (КРС)', price: 22500, region: 'Воронежская область', img: svgImg('#0F3D2E', '💧', 'Поилка с подогревом', 'До -30°C') },
+          { id: 'sh_3', cat: 'Кормушки', name: 'Кормушка бункерная для свиней (6 мест)', price: 18400, region: 'Белгородская область', img: svgImg('#1F5E42', '🥣', 'Кормушка 6 мест', 'Нержавейка') },
+          { id: 'sh_4', cat: 'Станки/Весы', name: 'Весы электронные для КРС (до 1500 кг)', price: 49500, region: 'Московская область', img: svgImg('#164A33', '⚖️', 'Весы КРС 1500 кг', 'С клеткой') }
+        ],
+        feeds: [
+          { id: 'fd_1', type: 'Сено', name: 'Сено люцерны 1-й укос (рулоны 300 кг)', price: 7800, unit: '₽/т', protein: '16%', moist: '13%', region: 'Краснодарский край', seller: 'КФХ «Луговое»' },
+          { id: 'fd_2', type: 'Солома', name: 'Солома ячменная в тюках', price: 3900, unit: '₽/т', protein: '4%', moist: '12%', region: 'Ростовская область', seller: 'ООО «ДонКорм»' },
+          { id: 'fd_3', type: 'Комбикорм', name: 'Комбикорм КК-60 для дойных коров', price: 24500, unit: '₽/т', protein: '19%', moist: '11%', region: 'Воронежская область', seller: 'КЗ «Черноземье»' },
+          { id: 'fd_4', type: 'Сенаж', name: 'Сенаж в плёнке (козлятник/люцерна)', price: 5400, unit: '₽/т', protein: '15%', moist: '48%', region: 'Республика Татарстан', seller: 'АПК «Кама»' }
+        ],
+        tenders: [
+          {
+            id: 'tn_1', title: 'Закупка пшеницы 3 кл. (300 тонн)', cat: 'Зерно', buyerId: 'u_me', buyerName: 'КФХ «Золотая Нива»',
+            region: 'Краснодарский край', vol: 300, unit: 'т', maxPrice: 16800, deadline: '2026-12-20', status: 'open', winnerOfferId: null,
+            desc: 'Клейковина от 23%, влажность до 14%. Самовывоз или доставка в ст. Динская.',
+            offers: [
+              { id: 'of_1', sellerId: 'u_s3', sellerName: 'ООО «КубаньЗерно»', price: 16100, vol: 300, time: '3 дня', comment: 'Готовы отгрузить завтра, протокол есть.' },
+              { id: 'of_2', sellerId: 'u_s1', sellerName: 'АгроТехЮг', price: 16450, vol: 300, time: '5 дней', comment: 'С доставкой нашим зерновозом.' }
+            ]
+          },
+          {
+            id: 'tn_2', title: 'Купим 25 нетелей Голштинской породы', cat: 'Животные', buyerId: 'u_s2', buyerName: 'Агрофирма «Юг»',
+            region: 'Ставропольский край', vol: 25, unit: 'гол.', maxPrice: 190000, deadline: '2026-12-28', status: 'open', winnerOfferId: null,
+            desc: 'Обязательно ФГИС Меркурий и маркировка Хорриот, стельность 5–7 мес.',
+            offers: [{ id: 'of_3', sellerId: 'u_s1', sellerName: 'Племзавод «Кубань-Молоко»', price: 184000, vol: 25, time: '7 дней', comment: 'Племсвидетельства готовы.' }]
+          }
+        ],
+        groupBuys: [
+          {
+            id: 'gb_1', title: 'Аммиачная селитра (заводской опт)', cat: 'Удобрения', supplier: 'ЕвроХим Дилер Юг',
+            region: 'Краснодарский край', target: 60, collected: 42, unit: 'т', retail: 31500, wholesale: 26200,
+            closing: '2026-12-18', status: 'open', joins: [{ user: 'КФХ «Рассвет»', vol: 22 }, { user: 'ИП Петров', vol: 20 }]
+          },
+          {
+            id: 'gb_2', title: 'Комбикорм ПК-1 (птица-несушка)', cat: 'Комбикорма', supplier: 'КЗ «Черноземье»',
+            region: 'Воронежская область', target: 20, collected: 14, unit: 'т', retail: 28000, wholesale: 23400,
+            closing: '2026-12-22', status: 'open', joins: [{ user: 'Ферма «Заря»', vol: 14 }]
+          }
+        ],
+        specs: [
+          { id: 'sp_1', kind: 'agro', name: 'Иван Соколов', title: 'Главный агроном (озимые, кукуруза)', exp: '14 лет', region: 'Краснодарский край', price: 4500, rating: 4.9, verified: true },
+          { id: 'sp_2', kind: 'agro', name: 'Елена Морозова', title: 'Агроном-почвовед (СЗР и питание)', exp: '11 лет', region: 'Воронежская область', price: 3800, rating: 4.8, verified: true },
+          { id: 'sp_3', kind: 'vet', name: 'Дмитрий Волков', title: 'Ветврач КРС / УЗИ / ФГИС Меркурий', exp: '12 лет', region: 'Краснодарский край', price: 5000, rating: 5.0, verified: true },
+          { id: 'sp_4', kind: 'vet', name: 'Сергей Козлов', title: 'Ветеринар МРС/Свиньи, вакцинация', exp: '9 лет', region: 'Ставропольский край', price: 3500, rating: 4.9, verified: true }
+        ],
+        trucks: [
+          { id: 'tr_1', name: 'ООО «ЮгСкотовозТранс»', truck: 'MAN TGX 3-ярусный скотовоз', cap: '36 КРС / 180 МРС', region: 'Краснодарский край', pKm: 135, min: 25000 },
+          { id: 'tr_2', name: 'ИП Смирнов А.В.', truck: 'КамАЗ 65115 (2 яруса)', cap: '18 КРС / 90 МРС', region: 'Воронежская область', pKm: 110, min: 18000 },
+          { id: 'tr_3', name: 'ФермаЛогистик Экспресс', truck: 'ГАЗель NEXT мини-скотовоз', cap: '3 КРС / 20 МРС', region: 'Московская область', pKm: 65, min: 8500 }
+        ],
+        sharing: [
+          { id: 'sh_m1', name: 'Комбайн RSM 161 (жатка 9м)', work: 'Уборка', owner: 'КФХ «Кубань-Зерно»', ownerId: 'u_s3', region: 'Краснодарский край', dates: '10–25 дек', cap: 45, rate: 4200, fuel: false },
+          { id: 'sh_m2', name: 'Кировец К-7М + плуг ПЛН-8', work: 'Вспашка/Дискование', owner: 'ООО «ДонАгроСервис»', ownerId: 'u_s1', region: 'Ростовская область', dates: '8–28 дек', cap: 35, rate: 3100, fuel: true },
+          { id: 'sh_m3', name: 'Опрыскиватель Туман-3 (28м)', work: 'Опрыскивание', owner: 'ИП Волков А.С.', ownerId: 'u_s2', region: 'Воронежская область', dates: 'Свободен сейчас', cap: 220, rate: 650, fuel: true },
+          { id: 'sh_m4', name: 'Посевной комплекс Amazone', work: 'Посев', owner: 'АгроСоюз ЦФО', ownerId: 'u_s3', region: 'Белгородская область', dates: '12–30 дек', cap: 60, rate: 2400, fuel: false }
+        ],
+        ownerApps: [
+          { id: 'app_1', name: 'AGRO Погода Про', cat: 'Утилиты', url: 'https://t.me/telegram', short: 'Окна опрыскивания и прогноз заморозков', emoji: '🌦️', img: '', badge: 'NEW', pinned: true, active: true, launches: 142 },
+          { id: 'app_2', name: 'АгроКалькулятор Бот', cat: 'Боты', url: 'https://t.me/telegram', short: 'Расчёт норм высева, СЗР и удобрений', emoji: '🧮', img: '', badge: 'ХИТ', pinned: false, active: true, launches: 289 }
+        ],
+        paySettings: { bank: 'Т-Банк / Сбербанк', sbpPhone: '+7 (918) 000-77-55', card: '2200 7007 4412 8890', recipient: 'ИП Громов А.В. (AGRO MARKET)', starsUrl: '' },
+        payments: [],
+        chats: [
+          { id: 'chat_u_s1', partnerId: 'u_s1', name: 'Племзавод «Кубань-Молоко»', ctx: 'Нетели Голштинской породы', unread: 1, msgs: [{ me: false, txt: 'Здравствуйте! Нетели готовы к осмотру, эВСД оформим за 1 день.', time: '10:15' }] }
+        ],
+        reviews: [
+          { id: 'rv_1', sellerId: 'u_s1', author: 'КФХ «Рассвет»', rating: 5, text: 'Брали 10 нетелей, документы в Меркурии оформили чётко!', date: '02.12.2026' }
+        ],
+        complaints: [],
+        favs: ['ls_1'],
+        cart: [],
+        contracts: [],
+        bookings: [],
+        notifs: [{ id: 'n1', title: 'AGRO MARKET v3.5.1 готов!', text: 'Полный QA-аудит пройден. В админке доступна кнопка «🩺 Диагностика».', time: 'Сегодня', read: false }]
+      };
+    }
+
+    const DB = {
+      KEY: 'agro_db_v351',
+      s: null,
+      init() {
+        try { const raw = localStorage.getItem(this.KEY); this.s = raw ? JSON.parse(raw) : buildSeed(); }
+        catch (e) { this.s = buildSeed(); }
+        const def = buildSeed();
+        ['sharing', 'paySettings', 'payments', 'complaints', 'reviews', 'contracts', 'bookings', 'ownerApps'].forEach(k => {
+          if (!this.s[k]) this.s[k] = def[k];
+        });
+        this.save();
+      },
+      save() { try { localStorage.setItem(this.KEY, JSON.stringify(this.s)); } catch (e) {} }
+    };
+
+    /* ==================== 4. UI STATE & RUNTIME MONITOR ==================== */
+    const ST = {
+      tab: 'market', mSeg: 'agro', sSeg: 'tools', toolSub: 'weather', calcSub: 'seed',
+      exSub: 'grain', spSub: 'agro', mlSub: 'map', cMode: 'livestock', cabTab: 'ads',
+      region: 'Вся Россия', q: '', agroCat: 'all',
+      lsF: { sp: 'all', mercury: false, horriot: false, pedigree: false, video: false, vet: false },
+      shopCat: 'Все', feedType: 'Все', grainHub: 'Новороссийск CPT', grainTons: 100, feedHeads: 50, feedDays: 30,
+      trKm: 350, trHeads: 20, tnCat: 'Все', tnSt: 'all', gbCat: 'Все', appCat: 'Все', appQ: '',
+      activeChat: null, adminTab: 'diag', pinBuf: '', pinErr: '', pinRec: false,
+      draftPhotos: [], draftCover: 0, draftEditId: null, draftForm: null, testOffline: false,
+      wReg: 'Краснодарский край', wData: null, wLoading: false, shWork: 'Все',
+      calc: {
+        crop: 'Пшеница', rate: 4.5, m1000: 42, germ: 92, area: 100,
+        szrArea: 100, szrWater: 200, szrDrug: 0.8, szrTank: 2500,
+        grWeight: 100, grM1: 16.5, grM2: 14.0, grW1: 3.5, grW2: 2.0,
+        cowW: 600, cowMilk: 25, gestSp: 'cattle', gestDate: new Date().toISOString().slice(0, 10)
+      },
+      payModal: { tariffId: 'vip7', targetAdId: null, method: 'stars', receiptImg: '' },
+      ctr: null,
+      runtimeErrors: []
+    };
+
+    window.addEventListener('error', e => {
+      ST.runtimeErrors.push({ msg: e.message || 'JS Error', time: nowTime() });
+    });
+    window.addEventListener('unhandledrejection', e => {
+      ST.runtimeErrors.push({ msg: 'Promise: ' + (e.reason?.message || String(e.reason)), time: nowTime() });
+    });
+
+    const isOffline = () => ST.testOffline || !navigator.onLine;
+
+    /* ==================== 5. WEATHER ENGINE (AbortController 5s) ==================== */
+    function sprayStatus(w, rain, t, hum) {
+      if (rain > 0 || w > 5 || t < 5 || t > 28) return { c: 'red', bg: 'bg-red-600', lbl: '🔴 Опрыскивание запрещено', hint: rain > 0 ? 'Осадки смывают препарат' : w > 5 ? 'Сильный ветер (>5 м/с)' : t < 5 ? 'Холодно / риск заморозка' : 'Жара >28°C' };
+      if (w >= 4 || t < 8 || t > 25 || hum < 40) return { c: 'yellow', bg: 'bg-amber-500', lbl: '🟡 С ограничениями', hint: 'Инжекторные форсунки, контроль ветра' };
+      return { c: 'green', bg: 'bg-emerald-600', lbl: '🟢 Идеальное окно СЗР', hint: 'Оптимальные ветер, температура и влажность' };
+    }
+
+    async function fetchWeather(regName) {
+      ST.wReg = regName; ST.wLoading = true; render();
+      const r = CFG.WEATHER_REGS.find(x => x.n === regName) || CFG.WEATHER_REGS[0];
+      if (!isOffline()) {
+        const ctrl = new AbortController();
+        const tmr = setTimeout(() => ctrl.abort(), 5000);
+        try {
+          const res = await fetch(`https://api.open-meteo.com/v1/forecast?latitude=${r.lat}&longitude=${r.lon}&current=temperature_2m,relative_humidity_2m,dew_point_2m,precipitation,wind_speed_10m&hourly=temperature_2m,wind_speed_10m,precipitation_probability,relative_humidity_2m&forecast_days=2&timezone=auto`, { signal: ctrl.signal });
+          clearTimeout(tmr);
+          if (res.ok) {
+            const j = await res.json();
+            const cur = j.current;
+            const slots = [6, 12, 18, 22].map((h, i) => ({
+              lbl: ['Утро (06:00)', 'День (12:00)', 'Вечер (18:00)', 'Ночь (22:00)'][i],
+              t: Math.round(j.hourly.temperature_2m[h] ?? cur.temperature_2m),
+              w: +((j.hourly.wind_speed_10m[h] ?? cur.wind_speed_10m) / 3.6).toFixed(1),
+              p: j.hourly.precipitation_probability[h] ?? 0,
+              hum: j.hourly.relative_humidity_2m[h] ?? cur.relative_humidity_2m
+            }));
+            ST.wData = { reg: regName, offline: false, t: Math.round(cur.temperature_2m), hum: cur.relative_humidity_2m, dew: Math.round(cur.dew_point_2m), rain: cur.precipitation, wind: +(cur.wind_speed_10m / 3.6).toFixed(1), slots };
+            ST.wLoading = false; render(); return;
+          }
+        } catch (e) { clearTimeout(tmr); }
+      }
+      ST.wData = {
+        reg: regName, offline: true, t: 14, hum: 62, dew: 7, rain: 0, wind: 3.1,
+        slots: [
+          { lbl: 'Утро (06:00)', t: 9, w: 2.1, p: 5, hum: 76 },
+          { lbl: 'День (12:00)', t: 18, w: 4.4, p: 10, hum: 50 },
+          { lbl: 'Вечер (18:00)', t: 14, w: 2.8, p: 5, hum: 64 },
+          { lbl: 'Ночь (22:00)', t: 8, w: 1.9, p: 0, hum: 80 }
+        ]
+      };
+      ST.wLoading = false; render();
+    }
+
+    /* ==================== 6. CONTRACTS ENGINE ==================== */
+    function resetContract(prefill = {}) {
+      const u = DB.s.user;
+      ST.ctr = Object.assign({
+        tpl: 'livestock', num: 'АМ-' + Math.floor(1000 + Math.random() * 9000),
+        date: new Date().toISOString().slice(0, 10), city: u.region,
+        seller: u.company || u.name, sellerInn: u.inn || '—',
+        buyer: 'ООО «Покупатель»', buyerInn: '—',
+        subj: 'Нетели Голштинской породы (ФГИС Меркурий / Хорриот)',
+        qty: 10, unit: 'гол.', price: 185000, extra: 'Обязательное оформление эВСД во ФГИС «Меркурий», бирки «Хорриот» (ПП РФ №550).'
+      }, prefill);
+    }
+
+    function contractHTML(c) {
+      const tot = (Number(c.qty) || 0) * (Number(c.price) || 0);
+      const titles = {
+        livestock: 'ДОГОВОР КУПЛИ-ПРОДАЖИ С/Х ЖИВОТНЫХ',
+        grain: 'ДОГОВОР ПОСТАВКИ ЗЕРНА (ГОСТ РФ)',
+        machinery: 'ДОГОВОР КУПЛИ-ПРОДАЖИ СЕЛЬХОЗТЕХНИКИ',
+        service: 'ДОГОВОР ОКАЗАНИЯ УСЛУГ / ПЕРЕВОЗКИ'
+      };
+      return `
+        <div style="font-family:serif;color:#111;line-height:1.45;font-size:12px;">
+          <div style="text-align:center;font-weight:bold;font-size:14px;margin-bottom:4px;">${titles[c.tpl] || titles.livestock} № ${esc(c.num)}</div>
+          <div style="display:flex;justify-content:space-between;margin-bottom:10px;"><span>г. ${esc(c.city)}</span><span>«${fmtDate(c.date)}»</span></div>
+          <p style="margin-bottom:6px;"><b>Продавец:</b> ${esc(c.seller)} (ИНН ${esc(c.sellerInn)}), с одной стороны, и <b>Покупатель:</b> ${esc(c.buyer)} (ИНН ${esc(c.buyerInn)}), с другой стороны, заключили настоящий Договор:</p>
+          <p style="margin-bottom:6px;"><b>1. Предмет:</b> ${esc(c.subj)} в количестве <b>${esc(c.qty)} ${esc(c.unit)}</b> по цене <b>${fmt(c.price)} ₽</b> за ед. Итого: <b>${fmt(tot)} ₽</b> (НДС по режиму Продавца).</p>
+          <p style="margin-bottom:6px;"><b>2. Особые условия и документы РФ:</b> ${esc(c.extra)}</p>
+          <p style="margin-bottom:12px;"><b>3. Ответственность:</b> Стороны руководствуются ГК РФ. Споры решаются в претензионном порядке (10 дней) и в Арбитражном суде по месту нахождения ответчика.</p>
+          <div style="display:flex;justify-content:space-between;margin-top:16px;border-top:1px solid #ccc;padding-top:8px;">
+            <div><b>Продавец:</b><br/>${esc(c.seller)}<br/>Подпись: __________</div>
+            <div><b>Покупатель:</b><br/>${esc(c.buyer)}<br/>Подпись: __________</div>
+          </div>
+        </div>`;
+    }
+
+    /* ==================== 7. MODAL HELPERS ==================== */
+    function openModal(html) {
+      const root = document.getElementById('modal-root');
+      const sheet = document.getElementById('modal-sheet');
+      sheet.innerHTML = html;
+      root.classList.add('open');
+    }
+    function closeModal() {
+      const root = document.getElementById('modal-root');
+      root.classList.remove('open');
+      document.getElementById('modal-sheet').innerHTML = '';
+    }
+
+    /* ==================== 8. RENDERERS ==================== */
+    function render() {
+      const off = isOffline();
+      document.getElementById('offline-bar').classList.toggle('hidden', !off);
+      const nd = document.getElementById('net-dot');
+      if (nd) { nd.classList.toggle('bg-emerald-400', !off); nd.classList.toggle('bg-amber-400', off); }
+      const drCnt = DRAFTS.list.length;
+      const ndr = document.getElementById('nav-draft');
+      if (ndr) { ndr.textContent = drCnt; ndr.classList.toggle('hidden', !drCnt); }
+      document.getElementById('hdr-region').textContent = ST.region;
+      const unreadN = DB.s.notifs.filter(n => !n.read).length;
+      const hn = document.getElementById('hdr-notif');
+      if (hn) { hn.textContent = unreadN; hn.classList.toggle('hidden', !unreadN); }
+      const unreadC = DB.s.chats.reduce((a, c) => a + (c.unread || 0), 0);
+      const nc = document.getElementById('nav-chat');
+      if (nc) { nc.textContent = unreadC; nc.classList.toggle('hidden', !unreadC); }
+
+      document.querySelectorAll('[data-nav]').forEach(el => {
+        const active = el.dataset.nav === ST.tab;
+        if (el.dataset.nav !== 'create') {
+          el.classList.toggle('text-agro-dark', active);
+          el.classList.toggle('text-agro-muted', !active);
+        }
+      });
+
+      const main = document.getElementById('main');
+      if (ST.tab === 'market') main.innerHTML = viewMarket();
+      else if (ST.tab === 'services') main.innerHTML = viewServices();
+      else if (ST.tab === 'create') main.innerHTML = viewCreate();
+      else if (ST.tab === 'apps') main.innerHTML = viewApps();
+      else if (ST.tab === 'chats') main.innerHTML = viewChats();
+      else main.innerHTML = viewCabinet();
+    }
+
+    function cardListing(a) {
+      const fav = DB.s.favs.includes(a.id);
+      return `
+        <div class="bg-white rounded-2xl border ${a.vip ? 'border-agro-gold shadow-md' : 'border-agro-border shadow-sm'} overflow-hidden flex flex-col">
+          <div class="relative h-28 bg-agro-cream cursor-pointer" data-action="open-ad" data-id="${a.id}">
+            <img src="${a.photos[0]}" class="w-full h-full object-cover" alt="" />
+            <div class="absolute top-1.5 left-1.5 flex flex-wrap gap-1">
+              ${a.vip ? '<span class="px-1.5 py-0.5 rounded-md gold-grad text-agro-dark text-[9px] font-extrabold">★ VIP</span>' : ''}
+              ${a.vetVerified ? '<span class="px-1.5 py-0.5 rounded-md bg-emerald-700 text-white text-[9px] font-extrabold">✓ Вет</span>' : ''}
+              ${a.videoUrl ? '<span class="px-1.5 py-0.5 rounded-md bg-black/65 text-white text-[9px] font-bold">▶ Видео</span>' : ''}
+            </div>
+            <button type="button" data-action="toggle-fav" data-id="${a.id}" class="absolute top-1.5 right-1.5 w-7 h-7 rounded-full bg-white/90 flex items-center justify-center text-xs shadow">${fav ? '❤️' : '🤍'}</button>
+          </div>
+          <div class="p-2.5 flex-1 flex flex-col justify-between cursor-pointer" data-action="open-ad" data-id="${a.id}">
+            <div>
+              <div class="font-extrabold text-[13px] text-agro-dark leading-tight">${fmt(a.price)} <span class="text-[10px] font-bold text-agro-muted">${esc(a.unit)}</span></div>
+              <div class="text-[11.5px] font-bold text-agro-ink line-clamp-2 mt-0.5">${esc(a.title)}</div>
+            </div>
+            <div class="text-[10px] text-agro-muted mt-1.5 truncate">📍 ${esc(a.region)}</div>
+          </div>
+        </div>`;
+    }
+
+    /* ---------- TAB 1: РЫНОК ---------- */
+    function viewMarket() {
+      const cartQty = DB.s.cart.reduce((s, i) => s + i.qty, 0);
+      return `
+        <div class="grid grid-cols-3 gap-1.5 bg-white p-1 rounded-2xl border border-agro-border mb-3 shadow-sm">
+          <button type="button" data-action="m-seg" data-val="agro" class="h-10 rounded-xl text-xs font-extrabold ${ST.mSeg === 'agro' ? 'agro-grad text-white shadow' : 'text-agro-muted'}">🌾 Агро</button>
+          <button type="button" data-action="m-seg" data-val="livestock" class="h-10 rounded-xl text-xs font-extrabold ${ST.mSeg === 'livestock' ? 'agro-grad text-white shadow' : 'text-agro-muted'}">🐄 Скот</button>
+          <button type="button" data-action="m-seg" data-val="shop" class="h-10 rounded-xl text-xs font-extrabold ${ST.mSeg === 'shop' ? 'agro-grad text-white shadow' : 'text-agro-muted'}">🛒 Магазин${cartQty ? ` (${cartQty})` : ''}</button>
+        </div>
+        <div class="relative mb-3">
+          <input data-input="search" value="${esc(ST.q)}" placeholder="Поиск по всей России: трактор, КРС, пшеница..." class="w-full h-11 pl-9 pr-3 rounded-2xl bg-white border border-agro-border text-xs font-medium shadow-sm outline-none focus:border-agro-gold" />
+          <span class="absolute left-3 top-3 text-sm">🔍</span>
+        </div>
+        ${ST.mSeg === 'agro' ? viewMarketAgro() : ST.mSeg === 'livestock' ? viewMarketLivestock() : viewMarketShop()}`;
+    }
+
+    function viewMarketAgro() {
+      const q = ST.q.toLowerCase();
+      const list = DB.s.listings.filter(a =>
+        (ST.region === 'Вся Россия' || a.region === ST.region) &&
+        (ST.agroCat === 'all' || a.cat === ST.agroCat) &&
+        (!q || a.title.toLowerCase().includes(q) || a.desc.toLowerCase().includes(q) || a.region.toLowerCase().includes(q))
+      ).sort((a, b) => (b.vip - a.vip) || (b.at - a.at));
+      return `
+        <div class="grid grid-cols-3 gap-2 mb-3">
+          <button type="button" data-action="jump-tool" data-val="weather" class="p-2.5 rounded-2xl agro-grad text-white text-left shadow active:scale-95">
+            <div class="text-base">🌦️</div><div class="text-[11px] font-extrabold text-agro-goldLight">Агропогода</div><div class="text-[9.5px] text-white/80">Окна СЗР</div>
+          </button>
+          <button type="button" data-action="jump-tool" data-val="calc" class="p-2.5 rounded-2xl bg-white border border-agro-gold text-left shadow-sm active:scale-95">
+            <div class="text-base">🧮</div><div class="text-[11px] font-extrabold text-agro-dark">Калькуляторы</div><div class="text-[9.5px] text-agro-green font-bold">Высев / СЗР</div>
+          </button>
+          <button type="button" data-action="jump-tool" data-val="sharing" class="p-2.5 rounded-2xl bg-white border border-agro-border text-left shadow-sm active:scale-95">
+            <div class="text-base">🚜</div><div class="text-[11px] font-extrabold text-agro-dark">Агрошеринг</div><div class="text-[9.5px] text-agro-muted">${DB.s.sharing.length} машин</div>
+          </button>
+          <button type="button" data-action="jump-svc" data-val="tenders" class="p-2.5 rounded-2xl bg-white border border-agro-border text-left shadow-sm active:scale-95">
+            <div class="text-base">⚖️</div><div class="text-[11px] font-extrabold text-agro-dark">Тендеры</div><div class="text-[9.5px] text-agro-green font-bold">${DB.s.tenders.filter(t => t.status === 'open').length} активных</div>
+          </button>
+          <button type="button" data-action="jump-svc" data-val="groupbuys" class="p-2.5 rounded-2xl bg-white border border-agro-border text-left shadow-sm active:scale-95">
+            <div class="text-base">🤝</div><div class="text-[11px] font-extrabold text-agro-dark">Закупки</div><div class="text-[9.5px] text-agro-green font-bold">Опт до -19%</div>
+          </button>
+          <button type="button" data-action="jump-svc" data-val="contracts" class="p-2.5 rounded-2xl bg-white border border-agro-border text-left shadow-sm active:scale-95">
+            <div class="text-base">📄</div><div class="text-[11px] font-extrabold text-agro-dark">Договоры</div><div class="text-[9.5px] text-agro-muted">PDF / Печать</div>
+          </button>
+        </div>
+        <div class="flex gap-1.5 overflow-x-auto no-scrollbar pb-2 -mx-3.5 px-3.5 mb-2">
+          <button type="button" data-action="agro-cat" data-val="all" class="shrink-0 px-3 py-1.5 rounded-xl text-xs font-bold border ${ST.agroCat === 'all' ? 'agro-grad text-white border-agro-dark' : 'bg-white border-agro-border'}">Все</button>
+          ${CFG.AGRO_CATS.map(c => `<button type="button" data-action="agro-cat" data-val="${c.id}" class="shrink-0 px-3 py-1.5 rounded-xl text-xs font-bold border ${ST.agroCat === c.id ? 'agro-grad text-white border-agro-dark' : 'bg-white border-agro-border'}">${c.e} ${c.n}</button>`).join('')}
+        </div>
+        <div class="grid grid-cols-2 gap-2.5">${list.length ? list.map(cardListing).join('') : '<div class="col-span-2 bg-white p-6 rounded-2xl text-center text-xs text-agro-muted">Объявлений не найдено</div>'}</div>`;
+    }
+
+    function viewMarketLivestock() {
+      const f = ST.lsF, q = ST.q.toLowerCase();
+      const list = DB.s.listings.filter(a => a.mod === 'livestock' && a.ls &&
+        (ST.region === 'Вся Россия' || a.region === ST.region) &&
+        (f.sp === 'all' || a.ls.species === f.sp) &&
+        (!f.mercury || a.ls.mercury) && (!f.horriot || !!a.ls.horriot) &&
+        (!f.pedigree || a.ls.pedigree) && (!f.video || !!a.videoUrl) && (!f.vet || a.vetVerified) &&
+        (!q || a.title.toLowerCase().includes(q) || a.ls.breed.toLowerCase().includes(q))
+      ).sort((a, b) => (b.vip - a.vip) || (b.at - a.at));
+      return `
+        <div class="flex gap-1.5 overflow-x-auto no-scrollbar pb-2 -mx-3.5 px-3.5 mb-2">
+          <button type="button" data-action="ls-sp" data-val="all" class="shrink-0 px-3 py-1.5 rounded-xl text-xs font-bold border ${f.sp === 'all' ? 'agro-grad text-white' : 'bg-white border-agro-border'}">Все виды</button>
+          ${CFG.SPECIES.map(s => `<button type="button" data-action="ls-sp" data-val="${s.id}" class="shrink-0 px-3 py-1.5 rounded-xl text-xs font-bold border ${f.sp === s.id ? 'agro-grad text-white' : 'bg-white border-agro-border'}">${s.e} ${s.n}</button>`).join('')}
+        </div>
+        <div class="flex gap-1.5 overflow-x-auto no-scrollbar pb-2 -mx-3.5 px-3.5 mb-2.5 text-[11px]">
+          ${[['mercury', '✓ Меркурий'], ['horriot', '🏷️ Хорриот'], ['pedigree', '🏅 Плем.'], ['video', '▶ Видео'], ['vet', '🛡️ Вет-пров.']].map(([k, l]) => `<button type="button" data-action="ls-flag" data-val="${k}" class="shrink-0 px-2.5 py-1 rounded-lg font-bold border ${f[k] ? 'gold-grad text-agro-dark border-agro-gold' : 'bg-white border-agro-border text-agro-muted'}">${l}</button>`).join('')}
+        </div>
+        <div class="grid grid-cols-2 gap-2.5">${list.length ? list.map(cardListing).join('') : '<div class="col-span-2 bg-white p-6 rounded-2xl text-center text-xs text-agro-muted">По выбранным фильтрам животных нет</div>'}</div>`;
+    }
+
+    function viewMarketShop() {
+      const q = ST.q.toLowerCase();
+      const list = DB.s.shop.filter(i => (ST.shopCat === 'Все' || i.cat === ST.shopCat) && (!q || i.name.toLowerCase().includes(q)));
+      const cartQty = DB.s.cart.reduce((s, i) => s + i.qty, 0);
+      return `
+        <div class="flex justify-between items-center mb-2">
+          <div class="flex gap-1.5 overflow-x-auto no-scrollbar pr-2">
+            ${CFG.SHOP_CATS.map(c => `<button type="button" data-action="shop-cat" data-val="${esc(c)}" class="shrink-0 px-2.5 py-1.5 rounded-xl text-[11px] font-bold border ${ST.shopCat === c ? 'agro-grad text-white' : 'bg-white border-agro-border'}">${esc(c)}</button>`).join('')}
+          </div>
+          <button type="button" data-action="open-cart" class="shrink-0 px-3 py-1.5 rounded-xl gold-grad text-agro-dark text-xs font-extrabold">🛒 ${cartQty}</button>
+        </div>
+        <div class="grid grid-cols-2 gap-2.5">
+          ${list.map(i => `
+            <div class="bg-white rounded-2xl border border-agro-border overflow-hidden flex flex-col shadow-sm">
+              <img src="${i.img}" class="h-24 w-full object-cover" alt=""/>
+              <div class="p-2.5 flex-1 flex flex-col justify-between text-xs">
+                <div><b class="text-agro-dark">${fmt(i.price)} ₽</b><div class="font-bold mt-0.5 leading-snug">${esc(i.name)}</div></div>
+                <button type="button" data-action="add-cart" data-id="${i.id}" class="mt-2 w-full h-9 rounded-xl agro-grad text-white font-extrabold text-[11px]">В корзину</button>
+              </div>
+            </div>`).join('')}
+        </div>`;
+    }
+
+    /* ---------- TAB 2: СЕРВИСЫ ---------- */
+    function viewServices() {
+      const pills = [['tools', '🛠️ Инструменты'], ['tenders', '⚖️ Тендеры'], ['groupbuys', '🤝 Закупки'], ['contracts', '📄 Договоры'], ['exchanges', '📈 Биржи'], ['specs', '🩺 Спец.'], ['transport', '🚛 Перевозка'], ['maplaws', '🗺️ Карта/Законы']];
+      return `
+        <div class="flex gap-1.5 overflow-x-auto no-scrollbar pb-2.5 -mx-3.5 px-3.5 mb-2">
+          ${pills.map(([id, l]) => `<button type="button" data-action="s-seg" data-val="${id}" class="shrink-0 h-10 px-3.5 rounded-2xl text-xs font-extrabold border ${ST.sSeg === id ? 'agro-grad text-white border-agro-dark shadow' : 'bg-white text-agro-dark border-agro-border'}">${l}</button>`).join('')}
+        </div>
+        ${ST.sSeg === 'tools' ? viewTools() : ST.sSeg === 'tenders' ? viewTenders() : ST.sSeg === 'groupbuys' ? viewGroupBuys() : ST.sSeg === 'contracts' ? viewContracts() : ST.sSeg === 'exchanges' ? viewExchanges() : ST.sSeg === 'specs' ? viewSpecs() : ST.sSeg === 'transport' ? viewTransport() : viewMapLaws()}`;
+    }
+
+    function viewTools() {
+      return `
+        <div class="grid grid-cols-3 gap-1.5 bg-white p-1 rounded-2xl border border-agro-border mb-3">
+          <button type="button" data-action="tool-sub" data-val="weather" class="h-9 rounded-xl text-[11px] font-extrabold ${ST.toolSub === 'weather' ? 'gold-grad text-agro-dark' : 'text-agro-muted'}">🌦 Агропогода</button>
+          <button type="button" data-action="tool-sub" data-val="calc" class="h-9 rounded-xl text-[11px] font-extrabold ${ST.toolSub === 'calc' ? 'gold-grad text-agro-dark' : 'text-agro-muted'}">🧮 Калькуляторы</button>
+          <button type="button" data-action="tool-sub" data-val="sharing" class="h-9 rounded-xl text-[11px] font-extrabold ${ST.toolSub === 'sharing' ? 'gold-grad text-agro-dark' : 'text-agro-muted'}">🚜 Агрошеринг</button>
+        </div>
+        ${ST.toolSub === 'weather' ? viewWeather() : ST.toolSub === 'calc' ? viewCalcs() : viewSharing()}`;
+    }
+
+    function viewWeather() {
+      if (!ST.wData && !ST.wLoading) setTimeout(() => fetchWeather(ST.wReg), 0);
+      const w = ST.wData;
+      const st = w ? sprayStatus(w.wind, w.rain, w.t, w.hum) : null;
+      return `
+        <div class="bg-white p-3.5 rounded-2xl border border-agro-border mb-3 space-y-2.5 text-xs">
+          <div class="flex justify-between items-center gap-2">
+            <select data-change="w-reg" class="flex-1 h-10 px-2.5 rounded-xl bg-agro-cream border border-agro-border font-bold">${CFG.WEATHER_REGS.map(r => `<option ${r.n === ST.wReg ? 'selected' : ''}>${esc(r.n)}</option>`).join('')}</select>
+            <button type="button" data-action="refresh-weather" class="h-10 px-3 rounded-xl agro-grad text-white font-bold">🔄</button>
+          </div>
+          ${ST.wLoading ? '<div class="py-6 text-center text-agro-muted">Загрузка прогноза Open-Meteo...</div>' : w ? `
+            <div class="${st.bg} text-white p-3.5 rounded-2xl space-y-1">
+              <div class="flex justify-between items-center"><b class="text-sm">${st.lbl}</b><span class="px-2 py-0.5 rounded bg-black/25 text-[10px]">${w.offline ? 'Офлайн-данные' : 'Live Open-Meteo'}</span></div>
+              <div class="text-[11px] opacity-95">${st.hint}</div>
+            </div>
+            <div class="grid grid-cols-4 gap-1.5 text-center">
+              <div class="p-2 rounded-xl bg-agro-cream"><div class="text-[10px] text-agro-muted">Темп.</div><b class="text-sm">${w.t}°C</b></div>
+              <div class="p-2 rounded-xl bg-agro-cream"><div class="text-[10px] text-agro-muted">Ветер</div><b class="text-sm">${w.wind} м/с</b></div>
+              <div class="p-2 rounded-xl bg-agro-cream"><div class="text-[10px] text-agro-muted">Влажн.</div><b class="text-sm">${w.hum}%</b></div>
+              <div class="p-2 rounded-xl bg-agro-cream"><div class="text-[10px] text-agro-muted">Роса</div><b class="text-sm">${w.dew}°C</b></div>
+            </div>
+            <div class="font-extrabold pt-1">Окна опрыскивания (24 часа)</div>
+            <div class="grid grid-cols-2 gap-2">
+              ${w.slots.map(s => {
+                const ss = sprayStatus(s.w, s.p > 40 ? 1 : 0, s.t, s.hum);
+                return `<div class="p-2.5 rounded-xl bg-agro-cream border border-agro-border"><div class="flex justify-between font-bold"><span>${s.lbl}</span><span>${ss.c === 'green' ? '🟢' : ss.c === 'yellow' ? '🟡' : '🔴'}</span></div><div class="text-[11px] text-agro-muted mt-0.5">${s.t}°C • Ветер ${s.w} м/с • Осадки ${s.p}%</div></div>`;
+              }).join('')}
+            </div>` : ''}
+        </div>`;
+    }
+
+    function viewCalcs() {
+      const c = ST.calc;
+      let body = '';
+      if (ST.calcSub === 'seed') {
+        const kgHa = +((c.rate * c.m1000 * 100) / Math.max(1, c.germ)).toFixed(1);
+        const totKg = Math.round(kgHa * c.area);
+        body = `
+          <div class="flex gap-1.5 overflow-x-auto no-scrollbar pb-1">${Object.keys(CFG.SEED_PRESETS).map(k => `<button type="button" data-action="seed-preset" data-val="${k}" class="shrink-0 px-2.5 py-1 rounded-lg text-[11px] font-bold ${c.crop === k ? 'agro-grad text-white' : 'bg-agro-cream'}">${k}</button>`).join('')}</div>
+          <div class="grid grid-cols-2 gap-2">
+            <label>Норма (млн/га)<input data-calc="rate" type="number" step="0.01" value="${c.rate}" class="w-full h-10 px-2.5 mt-0.5 rounded-xl bg-agro-cream border border-agro-border font-bold"/></label>
+            <label>Масса 1000 сем. (г)<input data-calc="m1000" type="number" value="${c.m1000}" class="w-full h-10 px-2.5 mt-0.5 rounded-xl bg-agro-cream border border-agro-border font-bold"/></label>
+            <label>Всхожесть (%)<input data-calc="germ" type="number" value="${c.germ}" class="w-full h-10 px-2.5 mt-0.5 rounded-xl bg-agro-cream border border-agro-border font-bold"/></label>
+            <label>Площадь (га)<input data-calc="area" type="number" value="${c.area}" class="w-full h-10 px-2.5 mt-0.5 rounded-xl bg-agro-cream border border-agro-border font-bold"/></label>
+          </div>
+          <div class="p-3 rounded-xl agro-grad text-white space-y-1">
+            <div class="flex justify-between"><span>Весовая норма:</span><b class="text-agro-goldLight">${kgHa} кг/га</b></div>
+            <div class="flex justify-between"><span>Всего семян:</span><b>${fmt(totKg)} кг (${(totKg / 1000).toFixed(2)} т)</b></div>
+            <div class="flex justify-between text-[11px] opacity-85"><span>С запасом (+10%):</span><b>${(totKg * 1.1 / 1000).toFixed(2)} т</b></div>
+          </div>`;
+      } else if (ST.calcSub === 'szr') {
+        const totW = Math.round(c.szrArea * c.szrWater);
+        const totD = +(c.szrArea * c.szrDrug).toFixed(2);
+        const fills = +(totW / Math.max(1, c.szrTank)).toFixed(1);
+        const dPerFill = +((c.szrTank / Math.max(1, c.szrWater)) * c.szrDrug).toFixed(2);
+        body = `
+          <div class="grid grid-cols-2 gap-2">
+            <label>Площадь (га)<input data-calc="szrArea" type="number" value="${c.szrArea}" class="w-full h-10 px-2.5 mt-0.5 rounded-xl bg-agro-cream border border-agro-border font-bold"/></label>
+            <label>Расход воды (л/га)<input data-calc="szrWater" type="number" value="${c.szrWater}" class="w-full h-10 px-2.5 mt-0.5 rounded-xl bg-agro-cream border border-agro-border font-bold"/></label>
+            <label>Норма СЗР (л/га)<input data-calc="szrDrug" type="number" step="0.1" value="${c.szrDrug}" class="w-full h-10 px-2.5 mt-0.5 rounded-xl bg-agro-cream border border-agro-border font-bold"/></label>
+            <label>Объём бака (л)<input data-calc="szrTank" type="number" value="${c.szrTank}" class="w-full h-10 px-2.5 mt-0.5 rounded-xl bg-agro-cream border border-agro-border font-bold"/></label>
+          </div>
+          <div class="p-3 rounded-xl agro-grad text-white space-y-1">
+            <div class="flex justify-between"><span>Воды / препарата:</span><b class="text-agro-goldLight">${fmt(totW)} л / ${totD} л</b></div>
+            <div class="flex justify-between"><span>Заправок бака:</span><b>${fills} шт.</b></div>
+            <div class="flex justify-between"><span>Препарата на 1 бак:</span><b class="text-agro-goldLight">${dPerFill} л</b></div>
+          </div>`;
+      } else if (ST.calcSub === 'grain') {
+        const dM = c.grM1 > c.grM2 ? (100 * (c.grM1 - c.grM2)) / (100 - c.grM2) : 0;
+        const dW = c.grW1 > c.grW2 ? ((100 - dM) * (c.grW1 - c.grW2)) / (100 - c.grW2) : 0;
+        const net = +(c.grWeight * (1 - (dM + dW) / 100)).toFixed(2);
+        body = `
+          <div class="grid grid-cols-2 gap-2">
+            <label class="col-span-2">Бункерный вес (т)<input data-calc="grWeight" type="number" value="${c.grWeight}" class="w-full h-10 px-2.5 mt-0.5 rounded-xl bg-agro-cream border border-agro-border font-bold"/></label>
+            <label>Влажность тек. (%)<input data-calc="grM1" type="number" step="0.1" value="${c.grM1}" class="w-full h-10 px-2.5 mt-0.5 rounded-xl bg-agro-cream border border-agro-border font-bold"/></label>
+            <label>Влажность баз. (%)<input data-calc="grM2" type="number" step="0.1" value="${c.grM2}" class="w-full h-10 px-2.5 mt-0.5 rounded-xl bg-agro-cream border border-agro-border font-bold"/></label>
+            <label>Сорность тек. (%)<input data-calc="grW1" type="number" step="0.1" value="${c.grW1}" class="w-full h-10 px-2.5 mt-0.5 rounded-xl bg-agro-cream border border-agro-border font-bold"/></label>
+            <label>Сорность баз. (%)<input data-calc="grW2" type="number" step="0.1" value="${c.grW2}" class="w-full h-10 px-2.5 mt-0.5 rounded-xl bg-agro-cream border border-agro-border font-bold"/></label>
+          </div>
+          <div class="p-3 rounded-xl agro-grad text-white space-y-1">
+            <div class="flex justify-between"><span>Убыль (сушка / сор):</span><b>${dM.toFixed(2)}% / ${dW.toFixed(2)}%</b></div>
+            <div class="flex justify-between"><span>Зачётный вес (Дюваль):</span><b class="text-agro-goldLight text-sm">${net} т</b></div>
+            <div class="flex justify-between text-[11px] opacity-85"><span>Потери:</span><b>${(c.grWeight - net).toFixed(2)} т</b></div>
+          </div>`;
+      } else {
+        const dm = +(c.cowW * 0.02 + c.cowMilk * 0.35).toFixed(1);
+        const daysMap = { cattle: 283, sheep: 150, pigs: 114, horses: 340 };
+        const gDays = daysMap[c.gestSp] || 283;
+        const baseDt = new Date(c.gestDate || Date.now());
+        const birthDt = new Date(baseDt.getTime() + gDays * 86400000);
+        const dryDt = new Date(birthDt.getTime() - 60 * 86400000);
+        const left = Math.ceil((birthDt - Date.now()) / 86400000);
+        body = `
+          <div class="font-extrabold text-agro-dark">🐄 Суточный рацион коровы</div>
+          <div class="grid grid-cols-2 gap-2">
+            <label>Живая масса (кг)<input data-calc="cowW" type="number" value="${c.cowW}" class="w-full h-10 px-2.5 mt-0.5 rounded-xl bg-agro-cream border border-agro-border font-bold"/></label>
+            <label>Удой (л/сут)<input data-calc="cowMilk" type="number" value="${c.cowMilk}" class="w-full h-10 px-2.5 mt-0.5 rounded-xl bg-agro-cream border border-agro-border font-bold"/></label>
+          </div>
+          <div class="p-2.5 rounded-xl agro-grad text-white text-[11px] grid grid-cols-2 gap-1">
+            <div>СВ: <b class="text-agro-goldLight">${dm} кг</b></div><div>Вода: <b>${Math.round(c.cowW * 0.07 + c.cowMilk * 3)} л</b></div>
+            <div>Сено/сенаж: <b>${(dm * 0.45).toFixed(1)} кг</b></div><div>Силос: <b>${(dm * 0.9).toFixed(1)} кг</b></div>
+            <div class="col-span-2">Комбикорм: <b class="text-agro-goldLight">${(c.cowMilk * 0.35).toFixed(1)} кг/сут</b></div>
+          </div>
+          <div class="font-extrabold text-agro-dark pt-1">📅 Календарь отёлов / окотов</div>
+          <div class="grid grid-cols-2 gap-2">
+            <select data-calc="gestSp" class="h-10 px-2 rounded-xl bg-agro-cream border border-agro-border font-bold"><option value="cattle" ${c.gestSp === 'cattle' ? 'selected' : ''}>КРС (283 дн.)</option><option value="sheep" ${c.gestSp === 'sheep' ? 'selected' : ''}>Овцы/Козы (150)</option><option value="pigs" ${c.gestSp === 'pigs' ? 'selected' : ''}>Свиньи (114)</option><option value="horses" ${c.gestSp === 'horses' ? 'selected' : ''}>Лошади (340)</option></select>
+            <input data-calc="gestDate" type="date" value="${c.gestDate}" class="h-10 px-2 rounded-xl bg-agro-cream border border-agro-border font-bold"/>
+          </div>
+          <div class="p-2.5 rounded-xl bg-agro-cream border border-agro-gold text-[11px] space-y-0.5">
+            <div>Ожидаемая дата: <b class="text-agro-dark">${birthDt.toLocaleDateString('ru-RU')}</b> (${left > 0 ? `через ${left} дн.` : 'срок наступил'})</div>
+            ${c.gestSp === 'cattle' ? `<div>Перевод в сухостой: <b class="text-agro-green">${dryDt.toLocaleDateString('ru-RU')}</b></div>` : ''}
+          </div>`;
+      }
+      return `
+        <div class="grid grid-cols-4 gap-1 mb-2.5 text-[10px]">
+          ${[['seed', '🌱 Высев'], ['szr', '💧 СЗР'], ['grain', '🌾 Дюваль'], ['cow', '🐄 КРС']].map(([k, l]) => `<button type="button" data-action="calc-sub" data-val="${k}" class="h-9 rounded-xl font-bold border ${ST.calcSub === k ? 'agro-grad text-white border-agro-dark' : 'bg-white border-agro-border'}">${l}</button>`).join('')}
+        </div>
+        <div class="bg-white p-3.5 rounded-2xl border border-agro-border space-y-2.5 text-xs">${body}</div>`;
+    }
+
+    function viewSharing() {
+      const list = DB.s.sharing.filter(m => (ST.shWork === 'Все' || m.work === ST.shWork) && (ST.region === 'Вся Россия' || m.region === ST.region));
+      return `
+        <div class="flex justify-between items-center mb-2">
+          <b class="text-xs text-agro-dark">Свободная техника (${list.length})</b>
+          <button type="button" data-action="open-new-share" class="px-3 py-1.5 rounded-xl gold-grad text-agro-dark text-[11px] font-extrabold">+ Добавить</button>
+        </div>
+        <div class="flex gap-1.5 overflow-x-auto no-scrollbar pb-2 -mx-3.5 px-3.5 mb-2">
+          ${CFG.WORK_TYPES.map(w => `<button type="button" data-action="sh-work" data-val="${esc(w)}" class="shrink-0 px-3 py-1.5 rounded-xl text-xs font-bold border ${ST.shWork === w ? 'agro-grad text-white' : 'bg-white border-agro-border'}">${esc(w)}</button>`).join('')}
+        </div>
+        <div class="space-y-2.5">
+          ${list.map(m => `
+            <div class="bg-white p-3.5 rounded-2xl border border-agro-border shadow-sm text-xs space-y-1.5">
+              <div class="flex justify-between items-start gap-2"><b class="text-sm text-agro-dark">${esc(m.name)}</b><b class="text-agro-green shrink-0">${fmt(m.rate)} ₽/га</b></div>
+              <div class="text-agro-muted">${esc(m.owner)} • 📍 ${esc(m.region)}</div>
+              <div class="flex flex-wrap gap-1.5 text-[10px]">
+                <span class="px-2 py-0.5 rounded-lg bg-emerald-100 text-emerald-900 font-bold">📅 ${esc(m.dates)}</span>
+                <span class="px-2 py-0.5 rounded-lg bg-agro-cream font-bold">⚡ ${m.cap} га/см.</span>
+                <span class="px-2 py-0.5 rounded-lg bg-agro-cream font-bold">${m.fuel ? '⛽ С ГСМ' : '⛽ Без ГСМ'}</span>
+              </div>
+              <button type="button" data-action="open-book-share" data-id="${m.id}" class="w-full h-10 rounded-xl gold-grad text-agro-dark font-extrabold">Рассчитать и забронировать</button>
+            </div>`).join('') || '<div class="bg-white p-5 rounded-2xl text-center text-xs text-agro-muted">Нет техники по фильтру</div>'}
+        </div>`;
+    }
+
+    function viewTenders() {
+      const list = DB.s.tenders.filter(t => (ST.tnCat === 'Все' || t.cat === ST.tnCat) && (ST.tnSt === 'all' || t.status === ST.tnSt));
+      return `
+        <div class="flex justify-between items-center mb-2">
+          <div class="flex gap-1 text-[11px]">
+            ${[['all', 'Все'], ['open', 'Активные'], ['closed', 'Закрытые']].map(([k, l]) => `<button type="button" data-action="tn-st" data-val="${k}" class="px-2.5 py-1 rounded-xl font-bold ${ST.tnSt === k ? 'agro-grad text-white' : 'bg-white border border-agro-border'}">${l}</button>`).join('')}
+          </div>
+          <button type="button" data-action="open-new-tender" class="px-3 py-1.5 rounded-xl gold-grad text-agro-dark text-[11px] font-extrabold">+ Тендер</button>
+        </div>
+        <div class="space-y-2.5">
+          ${list.map(t => `
+            <div class="bg-white p-3.5 rounded-2xl border border-agro-border shadow-sm text-xs space-y-1.5 cursor-pointer" data-action="open-tender" data-id="${t.id}">
+              <div class="flex justify-between items-center"><span class="px-2 py-0.5 rounded-lg text-[10px] font-bold ${t.status === 'open' ? 'bg-emerald-100 text-emerald-900' : 'bg-gray-100 text-gray-600'}">${t.status === 'open' ? '🟢 Открыт' : '✓ Завершён'}</span><span class="text-agro-muted">До ${fmtDate(t.deadline)}</span></div>
+              <div class="font-extrabold text-sm text-agro-dark">${esc(t.title)}</div>
+              <div class="text-agro-muted">${esc(t.buyerName)} • 📍 ${esc(t.region)}</div>
+              <div class="flex justify-between items-center pt-1 border-t border-agro-border">
+                <span>Бюджет до <b>${fmt(t.maxPrice)} ₽/${esc(t.unit)}</b></span>
+                <span class="font-extrabold text-agro-green">Откликов: ${t.offers.length} →</span>
+              </div>
+            </div>`).join('')}
+        </div>`;
+    }
+
+    function viewGroupBuys() {
+      const list = DB.s.groupBuys.filter(g => ST.gbCat === 'Все' || g.cat === ST.gbCat);
+      return `
+        <div class="flex justify-between items-center mb-2">
+          <div class="flex gap-1 overflow-x-auto no-scrollbar pr-2">
+            ${CFG.GB_CATS.map(c => `<button type="button" data-action="gb-cat" data-val="${esc(c)}" class="shrink-0 px-2.5 py-1 rounded-xl text-[11px] font-bold ${ST.gbCat === c ? 'agro-grad text-white' : 'bg-white border border-agro-border'}">${esc(c)}</button>`).join('')}
+          </div>
+          <button type="button" data-action="open-new-gb" class="shrink-0 px-3 py-1.5 rounded-xl gold-grad text-agro-dark text-[11px] font-extrabold">+ Пул</button>
+        </div>
+        <div class="space-y-2.5">
+          ${list.map(g => {
+            const pct = Math.min(100, Math.round((g.collected / Math.max(1, g.target)) * 100));
+            const disc = Math.round((1 - g.wholesale / Math.max(1, g.retail)) * 100);
+            return `
+              <div class="bg-white p-3.5 rounded-2xl border border-agro-border shadow-sm text-xs space-y-2">
+                <div class="flex justify-between items-start gap-2"><b class="text-sm text-agro-dark">${esc(g.title)}</b><span class="shrink-0 px-2 py-0.5 rounded-lg gold-grad text-agro-dark font-extrabold">-${disc}%</span></div>
+                <div class="text-agro-muted">${esc(g.supplier)} • 📍 ${esc(g.region)}</div>
+                <div class="flex justify-between"><span>Розница: <s class="text-agro-muted">${fmt(g.retail)} ₽</s></span><b class="text-agro-green">Опт: ${fmt(g.wholesale)} ₽/${esc(g.unit)}</b></div>
+                <div>
+                  <div class="flex justify-between text-[11px] mb-1"><span>Собрано ${g.collected} из ${g.target} ${esc(g.unit)}</span><b>${pct}%</b></div>
+                  <div class="h-2 rounded-full bg-agro-cream overflow-hidden"><div class="h-full agro-grad" style="width:${pct}%"></div></div>
+                </div>
+                <button type="button" data-action="open-join-gb" data-id="${g.id}" class="w-full h-10 rounded-xl gold-grad text-agro-dark font-extrabold">Присоединиться к закупке</button>
+              </div>`;
+          }).join('')}
+        </div>`;
+    }
+
+    function viewContracts() {
+      if (!ST.ctr) resetContract();
+      const c = ST.ctr;
+      return `
+        <div class="bg-white p-3.5 rounded-2xl border border-agro-border space-y-2.5 text-xs mb-3">
+          <div class="font-extrabold text-sm text-agro-dark">📄 Конструктор договора РФ (PDF / Печать)</div>
+          <div class="grid grid-cols-2 gap-1.5">
+            ${[['livestock', '🐄 Животные'], ['grain', '🌾 Зерно ГОСТ'], ['machinery', '🚜 Техника'], ['service', '🚛 Услуги']].map(([k, l]) => `<button type="button" data-action="ctr-tpl" data-val="${k}" class="h-9 rounded-xl font-bold border ${c.tpl === k ? 'agro-grad text-white' : 'bg-agro-cream border-agro-border'}">${l}</button>`).join('')}
+          </div>
+          <div class="grid grid-cols-2 gap-2">
+            <input data-ctr="num" value="${esc(c.num)}" placeholder="№ договора" class="h-9 px-2.5 rounded-xl bg-agro-cream border border-agro-border"/>
+            <input data-ctr="date" type="date" value="${esc(c.date)}" class="h-9 px-2.5 rounded-xl bg-agro-cream border border-agro-border"/>
+            <input data-ctr="seller" value="${esc(c.seller)}" placeholder="Продавец" class="h-9 px-2.5 rounded-xl bg-agro-cream border border-agro-border"/>
+            <input data-ctr="buyer" value="${esc(c.buyer)}" placeholder="Покупатель" class="h-9 px-2.5 rounded-xl bg-agro-cream border border-agro-border"/>
+            <input data-ctr="qty" type="number" value="${esc(c.qty)}" placeholder="Кол-во" class="h-9 px-2.5 rounded-xl bg-agro-cream border border-agro-border"/>
+            <input data-ctr="price" type="number" value="${esc(c.price)}" placeholder="Цена ₽" class="h-9 px-2.5 rounded-xl bg-agro-cream border border-agro-border"/>
+          </div>
+          <input data-ctr="subj" value="${esc(c.subj)}" placeholder="Предмет договора" class="w-full h-9 px-2.5 rounded-xl bg-agro-cream border border-agro-border"/>
+          <div id="ctr-preview" class="p-3 rounded-xl bg-agro-cream border border-agro-border">${contractHTML(c)}</div>
+          <div class="grid grid-cols-2 gap-2">
+            <button type="button" data-action="ctr-print" class="h-10 rounded-xl agro-grad text-white font-extrabold">🖨️ Печать / PDF</button>
+            <button type="button" data-action="ctr-dl" class="h-10 rounded-xl gold-grad text-agro-dark font-extrabold">⬇️ Скачать HTML</button>
+            <button type="button" data-action="ctr-copy" class="h-9 rounded-xl bg-agro-cream border border-agro-border font-bold">📋 Копировать</button>
+            <button type="button" data-action="ctr-save" class="h-9 rounded-xl bg-agro-cream border border-agro-border font-bold">💾 В «Мои договоры»</button>
+          </div>
+        </div>`;
+    }
+
+    function viewExchanges() {
+      return `
+        <div class="grid grid-cols-2 gap-1.5 bg-white p-1 rounded-2xl border border-agro-border mb-3">
+          <button type="button" data-action="ex-sub" data-val="grain" class="h-9 rounded-xl text-xs font-extrabold ${ST.exSub === 'grain' ? 'gold-grad text-agro-dark' : 'text-agro-muted'}">🌾 Биржа зерна</button>
+          <button type="button" data-action="ex-sub" data-val="feed" class="h-9 rounded-xl text-xs font-extrabold ${ST.exSub === 'feed' ? 'gold-grad text-agro-dark' : 'text-agro-muted'}">🌿 Биржа кормов</button>
+        </div>
+        ${ST.exSub === 'grain' ? `
+          <div class="bg-white p-3.5 rounded-2xl border border-agro-border space-y-2.5 text-xs">
+            <div class="flex gap-1.5 overflow-x-auto no-scrollbar">${Object.keys(CFG.GRAIN_QUOTES).map(h => `<button type="button" data-action="grain-hub" data-val="${esc(h)}" class="shrink-0 px-2.5 py-1 rounded-lg font-bold ${ST.grainHub === h ? 'agro-grad text-white' : 'bg-agro-cream'}">${esc(h)}</button>`).join('')}</div>
+            ${CFG.GRAIN_QUOTES[ST.grainHub].map(q => `<div class="flex justify-between items-center py-1.5 border-b border-agro-border last:border-0"><b>${q.c}</b><div><b>${fmt(q.p)} ₽/т</b> <span class="text-emerald-700 font-bold text-[10px]">${q.d}</span></div></div>`).join('')}
+            <div class="p-2.5 rounded-xl bg-agro-cream flex items-center justify-between gap-2">
+              <span>Партия (тонн):</span>
+              <input data-input="grain-tons" type="number" value="${ST.grainTons}" class="w-24 h-8 px-2 rounded-lg bg-white border border-agro-border font-bold text-right"/>
+              <b class="text-agro-green">${fmt(ST.grainTons * CFG.GRAIN_QUOTES[ST.grainHub][0].p)} ₽</b>
+            </div>
+          </div>` : `
+          <div class="space-y-2.5 text-xs">
+            <div class="flex gap-1.5 overflow-x-auto no-scrollbar">${CFG.FEED_TYPES.map(t => `<button type="button" data-action="feed-type" data-val="${esc(t)}" class="shrink-0 px-2.5 py-1 rounded-xl font-bold ${ST.feedType === t ? 'agro-grad text-white' : 'bg-white border border-agro-border'}">${esc(t)}</button>`).join('')}</div>
+            ${DB.s.feeds.filter(f => ST.feedType === 'Все' || f.type === ST.feedType).map(f => `
+              <div class="bg-white p-3 rounded-2xl border border-agro-border flex justify-between items-center gap-2">
+                <div><b>${esc(f.name)}</b><div class="text-agro-muted">${esc(f.seller)} • Протеин ${f.protein} • Влажн. ${f.moist}</div></div>
+                <b class="text-agro-green shrink-0">${fmt(f.price)} ${esc(f.unit)}</b>
+              </div>`).join('')}
+          </div>`}`;
+    }
+
+    function viewSpecs() {
+      const list = DB.s.specs.filter(s => s.kind === ST.spSub);
+      return `
+        <div class="grid grid-cols-2 gap-1.5 bg-white p-1 rounded-2xl border border-agro-border mb-3">
+          <button type="button" data-action="sp-sub" data-val="agro" class="h-9 rounded-xl text-xs font-extrabold ${ST.spSub === 'agro' ? 'gold-grad text-agro-dark' : 'text-agro-muted'}">👨‍🌾 Агрономы</button>
+          <button type="button" data-action="sp-sub" data-val="vet" class="h-9 rounded-xl text-xs font-extrabold ${ST.spSub === 'vet' ? 'gold-grad text-agro-dark' : 'text-agro-muted'}">🩺 Ветеринары</button>
+        </div>
+        <div class="space-y-2.5 text-xs">
+          ${list.map(s => `
+            <div class="bg-white p-3.5 rounded-2xl border border-agro-border shadow-sm space-y-1.5">
+              <div class="flex justify-between items-start"><div><b class="text-sm text-agro-dark">${esc(s.name)}</b> ${s.verified ? '<span class="px-1.5 py-0.5 rounded bg-emerald-100 text-emerald-800 text-[10px] font-bold">✓ Проверен</span>' : ''}<div class="text-agro-muted">${esc(s.title)}</div></div><b class="text-agro-gold">★ ${s.rating}</b></div>
+              <div class="flex justify-between items-center pt-1"><span>📍 ${esc(s.region)} • Опыт ${esc(s.exp)}</span><b class="text-agro-green">от ${fmt(s.price)} ₽</b></div>
+              <button type="button" data-action="open-book-spec" data-id="${s.id}" class="w-full h-10 rounded-xl gold-grad text-agro-dark font-extrabold">Записаться на консультацию</button>
+            </div>`).join('')}
+        </div>`;
+    }
+
+    function viewTransport() {
+      return `
+        <div class="bg-white p-3.5 rounded-2xl border border-agro-border mb-3 text-xs space-y-2">
+          <div class="font-extrabold text-agro-dark">🚛 Калькулятор скотовоза</div>
+          <div class="grid grid-cols-2 gap-2">
+            <label>Расстояние (км)<input data-input="tr-km" type="number" value="${ST.trKm}" class="w-full h-9 px-2.5 mt-0.5 rounded-xl bg-agro-cream border border-agro-border font-bold"/></label>
+            <label>Кол-во голов<input data-input="tr-heads" type="number" value="${ST.trHeads}" class="w-full h-9 px-2.5 mt-0.5 rounded-xl bg-agro-cream border border-agro-border font-bold"/></label>
+          </div>
+        </div>
+        <div class="space-y-2.5 text-xs">
+          ${DB.s.trucks.map(t => {
+            const est = Math.max(t.min, ST.trKm * t.pKm);
+            return `
+              <div class="bg-white p-3.5 rounded-2xl border border-agro-border shadow-sm space-y-1.5">
+                <div class="flex justify-between"><b class="text-sm text-agro-dark">${esc(t.truck)}</b><b class="text-agro-green">~${fmt(est)} ₽</b></div>
+                <div class="text-agro-muted">${esc(t.name)} • ${esc(t.cap)} • 📍 ${esc(t.region)}</div>
+                <button type="button" data-action="book-truck" data-id="${t.id}" class="w-full h-9 rounded-xl agro-grad text-white font-extrabold">Заказать рейс в чат</button>
+              </div>`;
+          }).join('')}
+        </div>`;
+    }
+
+    function viewMapLaws() {
+      return `
+        <div class="grid grid-cols-2 gap-1.5 bg-white p-1 rounded-2xl border border-agro-border mb-3">
+          <button type="button" data-action="ml-sub" data-val="map" class="h-9 rounded-xl text-xs font-extrabold ${ST.mlSub === 'map' ? 'gold-grad text-agro-dark' : 'text-agro-muted'}">🗺️ Регионы РФ</button>
+          <button type="button" data-action="ml-sub" data-val="laws" class="h-9 rounded-xl text-xs font-extrabold ${ST.mlSub === 'laws' ? 'gold-grad text-agro-dark' : 'text-agro-muted'}">⚖️ Законы РФ</button>
+        </div>
+        ${ST.mlSub === 'map' ? `
+          <div class="space-y-2 text-xs">
+            ${Object.entries(CFG.REGIONS_FO).map(([fo, regs]) => `
+              <div class="bg-white p-3 rounded-2xl border border-agro-border">
+                <div class="font-extrabold text-agro-dark mb-1.5">${esc(fo)}</div>
+                <div class="flex flex-wrap gap-1.5">${regs.map(r => `<button type="button" data-action="pick-region" data-val="${esc(r)}" class="px-2.5 py-1 rounded-lg border text-[11px] font-bold ${ST.region === r ? 'agro-grad text-white' : 'bg-agro-cream border-agro-border'}">${esc(r)}</button>`).join('')}</div>
+              </div>`).join('')}
+          </div>` : `
+          <div class="bg-white p-4 rounded-2xl border border-agro-border text-xs space-y-2.5 leading-relaxed">
+            <div class="font-extrabold text-sm text-agro-dark">⚖️ Ветеринарные и транспортные требования РФ</div>
+            <div><b>1. ФГИС «Меркурий» (эВСД):</b> Перемещение любых с/х животных и кормов между хозяйствами допускается только по электронным ВСД (формы №1 и №4).</div>
+            <div><b>2. Маркировка ФГИС «Хорриот» (ПП РФ №550):</b> КРС, свиньи, птица, лошади и МРС подлежат обязательному учёту с присвоением УНСМ (бирка/чип).</div>
+            <div><b>3. Карантин 30 дней:</b> Вновь прибывшее поголовье выдерживается на профилактическом карантине под контролем госветслужбы.</div>
+          </div>`}`;
+    }
+
+    /* ---------- TAB 3: + ПОДАТЬ ---------- */
+    function viewCreate() {
+      const off = isOffline(), df = ST.draftForm || {};
+      return `
+        <div class="flex justify-between items-center mb-2">
+          <h1 class="text-base font-extrabold text-agro-dark">Разместить на AGRO MARKET</h1>
+          <button type="button" data-action="toggle-offline" class="px-2.5 py-1.5 rounded-xl text-[10px] font-extrabold border ${ST.testOffline ? 'bg-amber-600 text-white border-amber-700' : 'bg-white text-agro-dark border-agro-border'}">📡 ${ST.testOffline ? 'Офлайн ВКЛ' : 'Режим в поле'}</button>
+        </div>
+        ${DRAFTS.list.length ? `
+          <div class="bg-amber-50 border border-amber-300 rounded-2xl p-3 mb-3 space-y-2 text-xs">
+            <div class="flex justify-between items-center"><b class="text-amber-900">📝 Офлайн-черновики (${DRAFTS.list.length})</b>${!off ? `<button type="button" data-action="pub-all-drafts" class="px-2.5 py-1 rounded-lg agro-grad text-white text-[10px] font-bold">🚀 Опубликовать все</button>` : ''}</div>
+            ${DRAFTS.list.map(d => `
+              <div class="bg-white p-2 rounded-xl border border-amber-200 flex items-center gap-2">
+                <img src="${d.photos[0] || svgImg('#0F3D2E','📝','Черновик','')}" class="w-11 h-11 rounded-lg object-cover shrink-0" alt=""/>
+                <div class="min-w-0 flex-1"><div class="font-bold truncate">${esc(d.title)}</div><div class="text-[10px] text-agro-muted">${fmt(d.price)} ₽ • ${esc(d.region)}</div></div>
+                <div class="flex gap-1 shrink-0">
+                  <button type="button" data-action="edit-draft" data-id="${d.id}" class="px-2 py-1.5 rounded-lg bg-agro-cream font-bold">✏️</button>
+                  ${!off ? `<button type="button" data-action="pub-draft" data-id="${d.id}" class="px-2 py-1.5 rounded-lg gold-grad text-agro-dark font-bold">🚀</button>` : ''}
+                  <button type="button" data-action="del-draft" data-id="${d.id}" class="px-2 py-1.5 rounded-lg bg-red-50 text-agro-red font-bold">🗑️</button>
+                </div>
+              </div>`).join('')}
+          </div>` : ''}
+        <div class="grid grid-cols-2 gap-2 mb-3">
+          <button type="button" data-action="open-new-tender" class="h-10 rounded-2xl agro-grad text-white text-xs font-extrabold shadow">⚖️ Создать тендер</button>
+          <button type="button" data-action="open-new-gb" class="h-10 rounded-2xl bg-white border border-agro-gold text-agro-dark text-xs font-extrabold">🤝 Открыть закупку</button>
+        </div>
+        <div class="grid grid-cols-2 gap-1.5 bg-white p-1 rounded-2xl border border-agro-border mb-3">
+          <button type="button" data-action="c-mode" data-val="livestock" class="h-10 rounded-xl text-xs font-extrabold ${ST.cMode === 'livestock' ? 'gold-grad text-agro-dark' : 'text-agro-muted'}">🐄 Животные</button>
+          <button type="button" data-action="c-mode" data-val="agro" class="h-10 rounded-xl text-xs font-extrabold ${ST.cMode === 'agro' ? 'gold-grad text-agro-dark' : 'text-agro-muted'}">🚜 Агро / Корма</button>
+        </div>
+        <form id="create-form" data-form="new-listing" class="bg-white rounded-2xl p-4 border border-agro-border space-y-2.5 text-xs">
+          <div>
+            <div class="font-extrabold mb-1">Фото (${ST.draftPhotos.length}/5)</div>
+            <div class="flex gap-2 overflow-x-auto no-scrollbar">
+              ${ST.draftPhotos.length < 5 ? `<label class="shrink-0 w-16 h-16 rounded-xl bg-agro-cream border-2 border-dashed border-agro-gold flex flex-col items-center justify-center cursor-pointer text-[10px] font-bold">📷<input type="file" accept="image/*" multiple data-change="draft-photos" class="hidden"/></label>` : ''}
+              ${ST.draftPhotos.map((p, i) => `<div class="relative shrink-0 w-16 h-16 rounded-xl overflow-hidden border-2 ${i === ST.draftCover ? 'border-agro-gold' : 'border-agro-border'}"><img src="${p}" data-action="set-cover" data-val="${i}" class="w-full h-full object-cover cursor-pointer" alt=""/></div>`).join('')}
+            </div>
+          </div>
+          <input name="title" value="${esc(df.title || '')}" required placeholder="Заголовок объявления*" class="w-full h-11 px-3 rounded-xl bg-agro-cream border border-agro-border" />
+          ${ST.cMode === 'livestock' ? `
+            <div class="grid grid-cols-2 gap-2">
+              <select name="species" class="h-11 px-2.5 rounded-xl bg-agro-cream border border-agro-border">${CFG.SPECIES.map(s => `<option value="${s.id}" ${df.species === s.id ? 'selected' : ''}>${s.e} ${s.n}</option>`).join('')}</select>
+              <input name="breed" value="${esc(df.breed || '')}" required placeholder="Порода*" class="h-11 px-3 rounded-xl bg-agro-cream border border-agro-border" />
+            </div>
+            <div class="grid grid-cols-3 gap-2">
+              <input name="age" type="number" value="${esc(df.age || '')}" required placeholder="Мес." class="h-10 px-2 rounded-xl bg-agro-cream border border-agro-border" />
+              <input name="qty" type="number" value="${esc(df.qty || 1)}" required placeholder="Голов" class="h-10 px-2 rounded-xl bg-agro-cream border border-agro-border" />
+              <input name="weight" type="number" value="${esc(df.weight || '')}" required placeholder="Вес кг" class="h-10 px-2 rounded-xl bg-agro-cream border border-agro-border" />
+            </div>
+            <div class="flex gap-3 p-2.5 rounded-xl bg-agro-cream">
+              <label class="flex items-center gap-1 font-bold"><input name="mercury" type="checkbox" ${df.mercury !== false ? 'checked' : ''} /> Меркурий</label>
+              <label class="flex items-center gap-1 font-bold"><input name="pedigree" type="checkbox" ${df.pedigree ? 'checked' : ''} /> Плем.</label>
+            </div>
+            <input name="horriot" value="${esc(df.horriot || '')}" placeholder="УНСМ Хорриот (необяз.)" class="w-full h-10 px-3 rounded-xl bg-agro-cream border border-agro-border" />
+            <input name="videoUrl" value="${esc(df.videoUrl || '')}" placeholder="Ссылка на видео (необяз.)" class="w-full h-10 px-3 rounded-xl bg-agro-cream border border-agro-border" />
+          ` : `<select name="cat" class="w-full h-11 px-3 rounded-xl bg-agro-cream border border-agro-border">${CFG.AGRO_CATS.map(c => `<option value="${c.id}" ${df.cat === c.id ? 'selected' : ''}>${c.e} ${c.n}</option>`).join('')}</select>`}
+          <div class="grid grid-cols-2 gap-2">
+            <input name="price" type="number" value="${esc(df.price || '')}" required placeholder="Цена (₽)*" class="h-11 px-3 rounded-xl bg-agro-cream border border-agro-border font-bold" />
+            <select name="region" class="h-11 px-2.5 rounded-xl bg-agro-cream border border-agro-border">${allRegions().filter(r => r !== 'Вся Россия').map(r => `<option ${r === (df.region || DB.s.user.region) ? 'selected' : ''}>${esc(r)}</option>`).join('')}</select>
+          </div>
+          <textarea name="desc" rows="2" required placeholder="Описание, условия отгрузки...*" class="w-full p-3 rounded-xl bg-agro-cream border border-agro-border">${esc(df.desc || '')}</textarea>
+          <div class="flex gap-2">
+            <button type="submit" class="flex-1 h-12 rounded-2xl ${off ? 'bg-amber-600 text-white' : 'gold-grad text-agro-dark'} font-extrabold text-xs shadow">${off ? '💾 Сохранить черновик (нет связи)' : 'Опубликовать сейчас'}</button>
+            ${!off ? `<button type="button" data-action="save-draft-btn" class="px-3.5 h-12 rounded-2xl bg-agro-cream border border-agro-border font-extrabold text-xs">💾 Черновик</button>` : ''}
+          </div>
+        </form>`;
+    }
+
+    /* ---------- TAB 4: ПРИЛОЖЕНИЯ (STRICTLY READ-ONLY FOR USERS) ---------- */
+    function viewApps() {
+      const q = ST.appQ.toLowerCase();
+      const list = DB.s.ownerApps.filter(a => a.active && (ST.appCat === 'Все' || a.cat === ST.appCat) && (!q || a.name.toLowerCase().includes(q) || a.short.toLowerCase().includes(q)))
+        .sort((a, b) => (b.pinned - a.pinned) || (b.launches - a.launches));
+      return `
+        <div class="agro-grad text-white rounded-2xl p-4 mb-3 shadow">
+          <div class="font-extrabold text-base">📱 Приложения экосистемы</div>
+          <div class="text-xs text-white/80 mt-0.5">Полезные сервисы, боты и утилиты от команды AGRO MARKET</div>
+        </div>
+        <input data-input="app-q" value="${esc(ST.appQ)}" placeholder="Поиск приложений..." class="w-full h-10 px-3.5 rounded-2xl bg-white border border-agro-border text-xs mb-2.5"/>
+        <div class="flex gap-1.5 overflow-x-auto no-scrollbar pb-2 mb-2">
+          ${CFG.APP_CATS.map(c => `<button type="button" data-action="app-cat" data-val="${esc(c)}" class="shrink-0 px-3 py-1.5 rounded-xl text-xs font-bold border ${ST.appCat === c ? 'agro-grad text-white' : 'bg-white border-agro-border'}">${esc(c)}</button>`).join('')}
+        </div>
+        <div class="space-y-2.5 text-xs">
+          ${list.map(a => `
+            <div class="bg-white p-3.5 rounded-2xl border ${a.pinned ? 'border-agro-gold shadow-md' : 'border-agro-border shadow-sm'} flex items-center gap-3">
+              <div class="w-12 h-12 rounded-2xl agro-grad text-white flex items-center justify-center text-2xl shrink-0 overflow-hidden">
+                ${a.img ? `<img src="${a.img}" class="w-full h-full object-cover" alt=""/>` : esc(a.emoji || '📱')}
+              </div>
+              <div class="min-w-0 flex-1">
+                <div class="flex items-center gap-1.5"><b class="text-sm text-agro-dark truncate">${esc(a.name)}</b>${a.badge ? `<span class="px-1.5 py-0.5 rounded bg-agro-gold/25 text-agro-dark text-[9px] font-extrabold">${esc(a.badge)}</span>` : ''}</div>
+                <div class="text-agro-muted line-clamp-2 mt-0.5">${esc(a.short)}</div>
+                <div class="text-[10px] text-agro-muted mt-1">▶ ${a.launches} запусков</div>
+              </div>
+              <button type="button" data-action="launch-app" data-id="${a.id}" class="shrink-0 px-3.5 h-10 rounded-xl gold-grad text-agro-dark font-extrabold">Открыть</button>
+            </div>`).join('') || '<div class="bg-white p-6 rounded-2xl text-center text-agro-muted">Приложений не найдено</div>'}
+        </div>`;
+    }
+
+    /* ---------- TAB 5: ЧАТЫ ---------- */
+    function viewChats() {
+      if (ST.activeChat) {
+        const ch = DB.s.chats.find(c => c.id === ST.activeChat);
+        if (ch) {
+          ch.unread = 0; DB.save();
+          return `
+            <div class="bg-white rounded-2xl border border-agro-border overflow-hidden flex flex-col" style="height:calc(100dvh - 175px);">
+              <div class="p-3 agro-grad text-white flex items-center gap-2 shrink-0">
+                <button type="button" data-action="chat-back" class="w-8 h-8 rounded-xl bg-white/15 font-bold">←</button>
+                <div class="min-w-0"><div class="font-extrabold text-sm truncate">${esc(ch.name)}</div><div class="text-[10px] text-agro-goldLight truncate">${esc(ch.ctx)}</div></div>
+              </div>
+              <div class="flex-1 overflow-y-auto p-3 space-y-2 bg-agro-cream text-xs">
+                ${ch.msgs.map(m => `<div class="flex ${m.me ? 'justify-end' : 'justify-start'}"><div class="max-w-[82%] px-3 py-2 rounded-2xl ${m.me ? 'agro-grad text-white' : 'bg-white border border-agro-border'}"><div>${esc(m.txt)}</div><div class="text-[9px] opacity-70 text-right mt-0.5">${esc(m.time)}</div></div></div>`).join('')}
+              </div>
+              <div class="p-2 bg-white border-t border-agro-border shrink-0 space-y-1.5">
+                <div class="flex gap-1 overflow-x-auto no-scrollbar text-[10px]">
+                  ${['Актуально?', 'Пришлите видео', 'Оформите эВСД?'].map(q => `<button type="button" data-action="chat-quick" data-val="${esc(q)}" class="shrink-0 px-2.5 py-1 rounded-lg bg-agro-cream font-bold">${q}</button>`).join('')}
+                </div>
+                <form data-form="send-msg" class="flex gap-1.5">
+                  <input name="txt" required placeholder="Написать сообщение..." class="flex-1 h-10 px-3 rounded-xl bg-agro-cream border border-agro-border text-xs"/>
+                  <button type="submit" class="px-4 h-10 rounded-xl gold-grad text-agro-dark font-extrabold text-xs">➤</button>
+                </form>
+              </div>
+            </div>`;
+        }
+      }
+      return `
+        <h1 class="text-base font-extrabold text-agro-dark mb-2.5">💬 Сообщения</h1>
+        <div class="space-y-2 text-xs">
+          ${DB.s.chats.map(c => {
+            const last = c.msgs[c.msgs.length - 1];
+            return `
+              <div data-action="open-chat" data-id="${c.id}" class="bg-white p-3.5 rounded-2xl border border-agro-border flex items-center justify-between gap-2 cursor-pointer active:scale-[0.99]">
+                <div class="min-w-0 flex-1">
+                  <div class="font-extrabold text-sm text-agro-dark truncate">${esc(c.name)}</div>
+                  <div class="text-[10px] text-agro-green font-bold truncate">${esc(c.ctx)}</div>
+                  <div class="text-agro-muted truncate mt-0.5">${last ? esc(last.txt) : 'Нет сообщений'}</div>
+                </div>
+                ${c.unread ? `<span class="w-5 h-5 rounded-full bg-agro-red text-white text-[10px] font-extrabold flex items-center justify-center shrink-0">${c.unread}</span>` : ''}
+              </div>`;
+          }).join('') || '<div class="bg-white p-6 rounded-2xl text-center text-agro-muted">Диалогов пока нет</div>'}
+        </div>`;
+    }
+
+    /* ---------- TAB 6: КАБИНЕТ ---------- */
+    function viewCabinet() {
+      const u = DB.s.user;
+      const myAds = DB.s.listings.filter(a => a.sellerId === u.id);
+      const favAds = DB.s.listings.filter(a => DB.s.favs.includes(a.id));
+      return `
+        <div class="agro-grad text-white rounded-2xl p-4 mb-3 shadow">
+          <div class="flex justify-between items-start gap-2">
+            <div>
+              <div class="font-extrabold text-base">${esc(u.name)} ${u.pro ? '<span class="px-1.5 py-0.5 rounded bg-agro-gold text-agro-dark text-[10px]">PRO</span>' : ''} ${u.business ? '<span class="px-1.5 py-0.5 rounded bg-emerald-400 text-agro-dark text-[10px]">✓ БИЗНЕС</span>' : ''}</div>
+              <div class="text-xs text-agro-goldLight">${esc(u.company)} • ${esc(u.role)}</div>
+              <div class="text-[11px] text-white/80 mt-0.5">📍 ${esc(u.region)} • ИНН: ${esc(u.inn || '—')}</div>
+            </div>
+            <button type="button" data-action="open-profile" class="px-3 py-1.5 rounded-xl bg-white/15 text-xs font-bold shrink-0">✏️ Ред.</button>
+          </div>
+          <div class="grid grid-cols-2 gap-2 mt-3">
+            <button type="button" data-action="open-pay" data-val="pro30" class="h-10 rounded-xl gold-grad text-agro-dark text-xs font-extrabold">👑 Тарифы PRO / VIP</button>
+            <button type="button" data-action="open-admin" class="h-10 rounded-xl bg-white/15 text-white text-xs font-extrabold">🛡️ Админ-панель</button>
+          </div>
+        </div>
+        <div class="flex gap-1 overflow-x-auto no-scrollbar bg-white p-1 rounded-2xl border border-agro-border mb-3 text-[11px]">
+          ${[['ads', `Лоты (${myAds.length})`], ['drafts', `Черн. (${DRAFTS.list.length})`], ['pays', `Оплаты (${DB.s.payments.length})`], ['favs', `Избр. (${favAds.length})`], ['ctrs', `Дог. (${DB.s.contracts.length})`], ['books', `Записи (${DB.s.bookings.length})`]].map(([k, l]) => `<button type="button" data-action="cab-tab" data-val="${k}" class="shrink-0 px-2.5 h-9 rounded-xl font-bold ${ST.cabTab === k ? 'agro-grad text-white' : 'text-agro-muted'}">${l}</button>`).join('')}
+        </div>
+        ${ST.cabTab === 'ads' ? `<div class="space-y-2">${myAds.length ? myAds.map(a => `<div class="bg-white p-3 rounded-2xl border border-agro-border flex justify-between items-center gap-2 text-xs"><div class="min-w-0"><b class="truncate block">${esc(a.title)}</b><div class="text-agro-green font-bold">${fmt(a.price)} ${esc(a.unit)} ${a.vip ? '• ★ VIP' : ''}</div></div><div class="flex gap-1 shrink-0"><button type="button" data-action="open-pay" data-val="vip7" data-id="${a.id}" class="px-2.5 py-1.5 rounded-xl gold-grad text-agro-dark font-extrabold">⭐ VIP</button><button type="button" data-action="del-ad" data-id="${a.id}" class="px-2.5 py-1.5 rounded-xl bg-red-50 text-agro-red font-bold">✕</button></div></div>`).join('') : '<div class="bg-white p-5 rounded-2xl text-center text-xs text-agro-muted">У вас пока нет объявлений</div>'}</div>`
+        : ST.cabTab === 'drafts' ? `<div class="space-y-2">${DRAFTS.list.length ? DRAFTS.list.map(d => `<div class="bg-white p-3 rounded-2xl border border-agro-border flex justify-between items-center text-xs"><div><b>${esc(d.title)}</b><div class="text-agro-muted">${fmt(d.price)} ₽ • ${esc(d.region)}</div></div><div class="flex gap-1"><button type="button" data-action="edit-draft" data-id="${d.id}" class="px-2.5 py-1.5 rounded-xl bg-agro-cream font-bold">Открыть</button><button type="button" data-action="pub-draft" data-id="${d.id}" class="px-2.5 py-1.5 rounded-xl gold-grad text-agro-dark font-bold">🚀</button></div></div>`).join('') : '<div class="bg-white p-5 rounded-2xl text-center text-xs text-agro-muted">Офлайн-черновиков нет</div>'}</div>`
+        : ST.cabTab === 'pays' ? `<div class="space-y-2">${DB.s.payments.length ? DB.s.payments.map(p => `<div class="bg-white p-3 rounded-2xl border border-agro-border flex justify-between items-center text-xs"><div><b>${esc(p.tariffName)}</b><div class="text-agro-muted">${p.method === 'stars' ? '⭐ Stars' : '🏦 СБП'} • ${fmt(p.amount)} ${p.currency}</div></div><span class="px-2 py-1 rounded-lg font-bold ${p.status === 'approved' ? 'bg-emerald-100 text-emerald-800' : p.status === 'rejected' ? 'bg-red-100 text-red-800' : 'bg-amber-100 text-amber-800'}">${p.status === 'approved' ? '✓ Оплачено' : p.status === 'rejected' ? '✕ Отклонено' : '⏳ Проверка'}</span></div>`).join('') : '<div class="bg-white p-5 rounded-2xl text-center text-xs text-agro-muted">История оплат пуста</div>'}</div>`
+        : ST.cabTab === 'favs' ? `<div class="grid grid-cols-2 gap-2.5">${favAds.length ? favAds.map(cardListing).join('') : '<div class="col-span-2 bg-white p-5 rounded-2xl text-center text-xs text-agro-muted">Избранное пусто</div>'}</div>`
+        : ST.cabTab === 'ctrs' ? `<div class="space-y-2">${DB.s.contracts.length ? DB.s.contracts.map(c => `<div class="bg-white p-3 rounded-2xl border border-agro-border flex justify-between items-center text-xs"><div><b>№${esc(c.num)} • ${esc(c.subj)}</b><div class="text-agro-muted">${fmtDate(c.date)} • ${fmt(c.qty * c.price)} ₽</div></div><button type="button" data-action="load-ctr" data-id="${c.id}" class="px-3 py-1.5 rounded-xl gold-grad text-agro-dark font-bold">Открыть</button></div>`).join('') : '<div class="bg-white p-5 rounded-2xl text-center text-xs text-agro-muted">Сохранённых договоров нет</div>'}</div>`
+        : `<div class="space-y-2">${DB.s.bookings.length ? DB.s.bookings.map(b => `<div class="bg-white p-3 rounded-2xl border border-agro-border text-xs"><b>${esc(b.specName)}</b><div class="text-agro-muted">${esc(b.date)} • ${esc(b.note)}</div></div>`).join('') : '<div class="bg-white p-5 rounded-2xl text-center text-xs text-agro-muted">Записей пока нет</div>'}</div>`}`;
+    }
+
+    /* ==================== 9. MODALS (DETAIL, SELLER, PAY, PIN, ADMIN + DIAGNOSTICS) ==================== */
+    function showAdModal(id) {
+      const a = DB.s.listings.find(x => x.id === id); if (!a) return;
+      const fav = DB.s.favs.includes(a.id);
+      const lotTotal = a.ls ? (a.ls.pricing === 'kg' ? a.price * a.ls.weight * a.ls.qty : a.price * a.ls.qty) : a.price;
+      openModal(`
+        <div class="p-3.5 agro-grad text-white flex justify-between items-center shrink-0">
+          <b class="text-sm truncate pr-2">${esc(a.title)}</b>
+          <button type="button" data-action="close-modal" class="w-8 h-8 rounded-full bg-white/15 font-bold shrink-0">✕</button>
+        </div>
+        <div class="p-4 overflow-y-auto flex-1 space-y-3 safe-bottom text-xs">
+          <img src="${a.photos[0]}" class="w-full h-48 object-cover rounded-2xl bg-agro-cream" alt=""/>
+          <div class="flex justify-between items-center">
+            <div class="text-lg font-extrabold text-agro-dark">${fmt(a.price)} <span class="text-xs text-agro-muted">${esc(a.unit)}</span></div>
+            <button type="button" data-action="toggle-fav" data-id="${a.id}" class="px-3 py-1.5 rounded-xl bg-white border border-agro-border font-bold">${fav ? '❤️ В избр.' : '🤍 В избр.'}</button>
+          </div>
+          ${a.ls ? `
+            <div class="p-3 rounded-2xl bg-white border border-agro-border space-y-1">
+              <div class="font-extrabold text-agro-dark">Зоотехнические данные и документы РФ</div>
+              <div>Порода: <b>${esc(a.ls.breed)}</b> • Возраст: <b>${a.ls.age} мес.</b> • Вес: <b>${a.ls.weight} кг</b></div>
+              <div>Партия: <b>${a.ls.qty} гол.</b> • Итого за партию: <b class="text-agro-green">${fmt(lotTotal)} ₽</b></div>
+              <div class="flex flex-wrap gap-1 pt-1">
+                ${a.ls.mercury ? '<span class="px-2 py-0.5 rounded bg-emerald-100 text-emerald-900 font-bold">✓ ФГИС Меркурий</span>' : ''}
+                ${a.ls.horriot ? `<span class="px-2 py-0.5 rounded bg-amber-100 text-amber-900 font-bold">🏷️ ${esc(a.ls.horriot)}</span>` : ''}
+                ${a.ls.pedigree ? '<span class="px-2 py-0.5 rounded bg-agro-gold/25 font-bold">🏅 Племенное</span>' : ''}
+              </div>
+              ${a.videoUrl ? `<button type="button" data-action="open-ext" data-val="${esc(a.videoUrl)}" class="mt-2 w-full h-9 rounded-xl bg-agro-cream border border-agro-border font-bold">▶ Смотреть видео-осмотр</button>` : ''}
+            </div>` : ''}
+          <div class="bg-white p-3 rounded-2xl border border-agro-border leading-relaxed">${esc(a.desc)}</div>
+          <button type="button" data-action="open-seller" data-id="${a.sellerId}" class="w-full p-3 rounded-2xl bg-white border border-agro-border flex justify-between items-center text-left">
+            <div><div class="font-extrabold text-agro-dark">${esc(a.sellerName)}</div><div class="text-agro-muted">📍 ${esc(a.region)} • ИНН ${esc(a.sellerInn || '—')}</div></div>
+            <span class="font-bold text-agro-green">Профиль →</span>
+          </button>
+          <div class="grid grid-cols-2 gap-2">
+            <button type="button" data-action="start-chat" data-id="${a.id}" class="h-11 rounded-xl agro-grad text-white font-extrabold">💬 Написать</button>
+            <button type="button" data-action="ad-to-ctr" data-id="${a.id}" class="h-11 rounded-xl gold-grad text-agro-dark font-extrabold">📄 Договор</button>
+          </div>
+          <button type="button" data-action="report-ad" data-id="${a.id}" class="w-full py-2 text-agro-muted font-bold">⚠️ Пожаловаться на объявление</button>
+        </div>`);
+    }
+
+    function showSellerModal(sid) {
+      const lots = DB.s.listings.filter(a => a.sellerId === sid);
+      const name = lots[0]?.sellerName || 'Хозяйство';
+      const revs = DB.s.reviews.filter(r => r.sellerId === sid);
+      openModal(`
+        <div class="p-3.5 agro-grad text-white flex justify-between items-center shrink-0">
+          <b class="text-sm truncate">${esc(name)}</b>
+          <button type="button" data-action="close-modal" class="w-8 h-8 rounded-full bg-white/15 font-bold">✕</button>
+        </div>
+        <div class="p-4 overflow-y-auto flex-1 space-y-3 safe-bottom text-xs">
+          <div class="font-extrabold">Лоты продавца (${lots.length})</div>
+          <div class="grid grid-cols-2 gap-2">${lots.map(cardListing).join('')}</div>
+          <div class="font-extrabold pt-1">Отзывы (${revs.length})</div>
+          ${revs.map(r => `<div class="bg-white p-2.5 rounded-xl border border-agro-border"><b>${esc(r.author)}</b> • ${'★'.repeat(r.rating)}<div class="text-agro-muted mt-0.5">${esc(r.text)}</div></div>`).join('') || '<div class="text-agro-muted">Отзывов пока нет</div>'}
+          <form data-form="add-review" data-id="${sid}" class="bg-white p-3 rounded-2xl border border-agro-border space-y-2">
+            <div class="font-bold">Оставить отзыв</div>
+            <select name="rating" class="w-full h-9 px-2 rounded-xl bg-agro-cream border border-agro-border"><option value="5">★★★★★ (5)</option><option value="4">★★★★ (4)</option><option value="3">★★★ (3)</option></select>
+            <input name="text" required placeholder="Ваш отзыв о сделке..." class="w-full h-9 px-3 rounded-xl bg-agro-cream border border-agro-border"/>
+            <button type="submit" class="w-full h-9 rounded-xl gold-grad text-agro-dark font-extrabold">Отправить отзыв</button>
+          </form>
+        </div>`);
+    }
+
+    function showPayModal() {
+      const pm = ST.payModal;
+      const tar = CFG.TARIFFS.find(x => x.id === pm.tariffId) || CFG.TARIFFS[0];
+      const ps = DB.s.paySettings;
+      const comment = 'AGRO-' + Math.floor(1000 + Math.random() * 9000);
+      openModal(`
+        <div class="p-3.5 agro-grad text-white flex justify-between items-center shrink-0">
+          <b class="text-sm">👑 Оплата VIP / PRO</b>
+          <button type="button" data-action="close-modal" class="w-8 h-8 rounded-full bg-white/15 font-bold">✕</button>
+        </div>
+        <div class="p-4 overflow-y-auto flex-1 space-y-3 safe-bottom text-xs">
+          <div class="space-y-1.5">
+            ${CFG.TARIFFS.map(t => `<button type="button" data-action="pay-tar" data-val="${t.id}" class="w-full p-2.5 rounded-xl border text-left flex justify-between items-center ${t.id === pm.tariffId ? 'bg-agro-dark text-white border-agro-dark' : 'bg-white border-agro-border'}"><div><div class="font-extrabold">${t.name}</div><div class="text-[10px] opacity-80">${t.desc}</div></div><div class="text-right font-extrabold shrink-0 ml-2"><div>${fmt(t.rub)} ₽</div><div class="text-[10px] text-agro-goldLight">${t.stars} ⭐</div></div></button>`).join('')}
+          </div>
+          <div class="grid grid-cols-2 gap-1.5 bg-white p-1 rounded-xl border border-agro-border">
+            <button type="button" data-action="pay-method" data-val="stars" class="h-9 rounded-lg font-extrabold ${pm.method === 'stars' ? 'gold-grad text-agro-dark' : 'text-agro-muted'}">⭐ Telegram Stars</button>
+            <button type="button" data-action="pay-method" data-val="sbp" class="h-9 rounded-lg font-extrabold ${pm.method === 'sbp' ? 'gold-grad text-agro-dark' : 'text-agro-muted'}">🏦 СБП / Карта</button>
+          </div>
+          ${pm.method === 'stars' ? `
+            <div class="bg-white p-3.5 rounded-2xl border border-agro-gold space-y-2.5 text-center">
+              <div class="text-2xl">⭐</div>
+              <div class="font-extrabold text-sm">К оплате: ${tar.stars} Telegram Stars</div>
+              <div class="text-agro-muted">Оплата через встроенный шлюз Telegram.</div>
+              <button type="button" data-action="pay-stars-go" class="w-full h-11 rounded-xl gold-grad text-agro-dark font-extrabold">Оплатить ${tar.stars} ⭐</button>
+            </div>` : `
+            <form data-form="pay-sbp" class="bg-white p-3.5 rounded-2xl border border-agro-border space-y-2">
+              <div class="font-extrabold">Реквизиты (${fmt(tar.rub)} ₽)</div>
+              <div class="p-2.5 rounded-xl bg-agro-cream space-y-1 text-[11px]">
+                <div>Банк: <b>${esc(ps.bank)}</b></div>
+                <div class="flex justify-between"><span>СБП: <b>${esc(ps.sbpPhone)}</b></span><button type="button" data-action="copy-val" data-val="${esc(ps.sbpPhone)}" class="text-agro-green font-bold">📋 Коп.</button></div>
+                <div class="flex justify-between"><span>Карта: <b>${esc(ps.card)}</b></span><button type="button" data-action="copy-val" data-val="${esc(ps.card)}" class="text-agro-green font-bold">📋 Коп.</button></div>
+                <div>Получатель: <b>${esc(ps.recipient)}</b></div>
+                <div>Комментарий: <b>${comment}</b></div>
+              </div>
+              <input name="payer" value="${esc(DB.s.user.name + ' ' + DB.s.user.phone)}" required placeholder="Отправитель*" class="w-full h-10 px-3 rounded-xl bg-agro-cream border border-agro-border"/>
+              <label class="block p-2.5 rounded-xl bg-agro-cream border-2 border-dashed border-agro-gold text-center font-bold cursor-pointer">
+                ${pm.receiptImg ? '✅ Чек прикреплён (заменить)' : '📎 Прикрепить чек оплаты'}
+                <input type="file" accept="image/*" data-change="pay-receipt" class="hidden"/>
+              </label>
+              <button type="submit" class="w-full h-11 rounded-xl gold-grad text-agro-dark font-extrabold">Я оплатил — отправить чек</button>
+            </form>`}
+        </div>`);
+    }
+
+    function showPinModal() {
+      openModal(`
+        <div class="p-3.5 agro-grad text-white flex justify-between items-center shrink-0">
+          <b class="text-sm">🔐 Вход в Панель администратора</b>
+          <button type="button" data-action="close-modal" class="w-8 h-8 rounded-full bg-white/15 font-bold">✕</button>
+        </div>
+        <div class="p-5 safe-bottom text-center space-y-3">
+          ${ST.pinRec ? `
+            <form data-form="pin-recover" class="space-y-2.5 text-xs text-left">
+              <div class="font-extrabold">Восстановление PIN по секретному слову</div>
+              <input name="word" required placeholder="Секретное слово" class="w-full h-11 px-3 rounded-xl bg-white border border-agro-border"/>
+              <input name="nxt" required pattern="\\d{4,8}" placeholder="Новый PIN (4–8 цифр)" class="w-full h-11 px-3 rounded-xl bg-white border border-agro-border"/>
+              <button type="submit" class="w-full h-11 rounded-xl gold-grad text-agro-dark font-extrabold">Сбросить и войти</button>
+              <button type="button" data-action="pin-rec-toggle" class="w-full py-2 text-agro-muted font-bold">← Назад к вводу PIN</button>
+            </form>` : `
+            ${!SEC.s.changed ? '<div class="text-xs text-agro-muted">Стандартный PIN: <b>7777</b> (скроется после смены)</div>' : ''}
+            <div class="text-2xl tracking-[10px] font-extrabold text-agro-dark h-9">${'●'.repeat(ST.pinBuf.length) || '····'}</div>
+            ${ST.pinErr ? `<div class="text-xs text-agro-red font-bold">${esc(ST.pinErr)}</div>` : ''}
+            <div class="grid grid-cols-3 gap-2 max-w-[260px] mx-auto">
+              ${['1','2','3','4','5','6','7','8','9','⌫','0','✓'].map(k => `<button type="button" data-action="pin-key" data-val="${k}" class="h-12 rounded-2xl ${k === '✓' ? 'gold-grad text-agro-dark' : 'bg-white border border-agro-border text-agro-dark'} font-extrabold text-base active:scale-95">${k}</button>`).join('')}
+            </div>
+            <button type="button" data-action="pin-rec-toggle" class="text-xs text-agro-green font-bold underline">Забыли PIN-код?</button>`}
+        </div>`);
+    }
+
+    function runDiagnostics() {
+      const checks = [];
+      checks.push({ ok: ST.runtimeErrors.length === 0, name: 'JS Runtime Errors', detail: ST.runtimeErrors.length ? ST.runtimeErrors.map(e => e.msg).join('; ') : '0 ошибок за сессию' });
+      const domActions = Array.from(document.querySelectorAll('[data-action]')).map(el => el.dataset.action);
+      const missing = [...new Set(domActions.filter(a => !ACTIONS[a]))];
+      checks.push({ ok: missing.length === 0, name: 'DOM [data-action] аудит', detail: missing.length ? 'Нет обработчика: ' + missing.join(', ') : `Проверено ${domActions.length} кнопок — все активны` });
+      let lsOk = false;
+      try { localStorage.setItem('__qa', '1'); lsOk = localStorage.getItem('__qa') === '1'; localStorage.removeItem('__qa'); } catch (e) {}
+      checks.push({ ok: lsOk, name: 'localStorage R/W', detail: lsOk ? 'Доступен и работает' : 'Ограничен (Private Mode)' });
+      checks.push({ ok: DRAFTS.idbOk, name: 'IndexedDB (Черновики)', detail: DRAFTS.idbOk ? `Активна (черновиков: ${DRAFTS.list.length})` : 'Резерв localStorage' });
+      checks.push({ ok: true, name: 'Telegram WebApp & Сеть', detail: `${TG.api ? 'Telegram SDK OK' : 'Браузер/Preview'} • ${isOffline() ? 'Офлайн' : 'Онлайн'}` });
+      checks.push({ ok: true, name: 'Целостность данных и PIN', detail: `Лотов: ${DB.s.listings.length}, Тендеров: ${DB.s.tenders.length}, Прилож.: ${DB.s.ownerApps.length}, PIN ${SEC.s.changed ? 'изменён' : 'стандартный'}` });
+      return checks;
+    }
+
+    function showAdminModal() {
+      const t = ST.adminTab;
+      const pendPay = DB.s.payments.filter(p => p.status === 'pending').length;
+      const ps = DB.s.paySettings;
+      const diag = t === 'diag' ? runDiagnostics() : [];
+      openModal(`
+        <div class="p-3.5 agro-grad text-white flex justify-between items-center shrink-0">
+          <b class="text-sm">🛡️ Панель администратора</b>
+          <div class="flex gap-1.5">
+            <button type="button" data-action="admin-lock" class="px-2.5 py-1 rounded-lg bg-white/15 text-[11px] font-bold">🔒 Выйти</button>
+            <button type="button" data-action="close-modal" class="w-8 h-8 rounded-full bg-white/15 font-bold">✕</button>
+          </div>
+        </div>
+        <div class="flex gap-1 overflow-x-auto no-scrollbar p-2 bg-white border-b border-agro-border shrink-0 text-[11px]">
+          ${[['diag', '🩺 Диагностика'], ['mod', '📋 Модерация'], ['pays', `💳 Оплаты${pendPay ? ` (${pendPay})` : ''}`], ['apps', '📱 Прилож.'], ['b2b', '⚖️ Бизнес'], ['supa', '🗄️ Supabase'], ['pin', '🔐 PIN']].map(([k, l]) => `<button type="button" data-action="adm-tab" data-val="${k}" class="shrink-0 px-2.5 py-1.5 rounded-xl font-bold ${t === k ? 'agro-grad text-white' : 'bg-agro-cream'}">${l}</button>`).join('')}
+        </div>
+        <div class="p-4 overflow-y-auto flex-1 space-y-3 safe-bottom text-xs">
+          ${t === 'diag' ? `
+            <div class="flex justify-between items-center"><b class="text-sm text-agro-dark">Авто-диагностика v${CFG.VERSION}</b><button type="button" data-action="adm-tab" data-val="diag" class="px-2.5 py-1 rounded-lg gold-grad text-agro-dark font-extrabold">🔄 Повторить</button></div>
+            <div class="space-y-2">
+              ${diag.map(c => `<div class="p-3 rounded-2xl border ${c.ok ? 'bg-emerald-50 border-emerald-200' : 'bg-red-50 border-red-200'}"><div class="font-extrabold ${c.ok ? 'text-emerald-900' : 'text-red-900'}">${c.ok ? '🟢' : '🔴'} ${c.name}</div><div class="text-[11px] text-agro-muted mt-0.5">${esc(c.detail)}</div></div>`).join('')}
+            </div>`
+          : t === 'mod' ? `
+            <div class="font-extrabold">Объявления (${DB.s.listings.length}) • Жалоб: ${DB.s.complaints.length}</div>
+            ${DB.s.listings.slice(0, 12).map(a => `
+              <div class="bg-white p-3 rounded-2xl border border-agro-border space-y-1.5">
+                <div class="font-bold">${esc(a.title)}</div>
+                <div class="flex gap-1.5 flex-wrap">
+                  <button type="button" data-action="adm-vip" data-id="${a.id}" class="px-2.5 py-1 rounded-lg ${a.vip ? 'bg-agro-gold text-agro-dark' : 'bg-agro-cream'} font-bold">★ VIP</button>
+                  <button type="button" data-action="adm-vet" data-id="${a.id}" class="px-2.5 py-1 rounded-lg ${a.vetVerified ? 'bg-emerald-700 text-white' : 'bg-agro-cream'} font-bold">✓ Вет</button>
+                  <button type="button" data-action="del-ad" data-id="${a.id}" class="px-2.5 py-1 rounded-lg bg-red-50 text-agro-red font-bold">Удалить</button>
+                </div>
+              </div>`).join('')}`
+          : t === 'pays' ? `
+            <div class="font-extrabold">Заявки на оплату (${DB.s.payments.length})</div>
+            ${DB.s.payments.map(p => `
+              <div class="bg-white p-3 rounded-2xl border border-agro-border space-y-2">
+                <div class="flex justify-between"><b>${esc(p.tariffName)}</b><b>${fmt(p.amount)} ${p.currency}</b></div>
+                <div class="text-agro-muted">${esc(p.userName)} • ${p.method === 'stars' ? '⭐ Stars' : '🏦 СБП'} • <b>${p.status}</b></div>
+                ${p.receiptImg ? `<img src="${p.receiptImg}" class="w-full max-h-36 object-contain rounded-xl bg-agro-cream" alt=""/>` : ''}
+                ${p.status === 'pending' ? `<div class="grid grid-cols-2 gap-2"><button type="button" data-action="adm-pay-ok" data-id="${p.id}" class="h-9 rounded-xl agro-grad text-white font-extrabold">✅ Подтвердить</button><button type="button" data-action="adm-pay-no" data-id="${p.id}" class="h-9 rounded-xl bg-red-50 text-agro-red font-extrabold">❌ Отклонить</button></div>` : ''}
+              </div>`).join('') || '<div class="bg-white p-4 rounded-2xl text-center text-agro-muted">Заявок пока нет</div>'}
+            <form data-form="save-pay-cfg" class="bg-white p-3 rounded-2xl border border-agro-gold space-y-2">
+              <div class="font-extrabold">⚙️ Реквизиты (СБП / Карта / Stars)</div>
+              <input name="bank" value="${esc(ps.bank)}" placeholder="Банк" class="w-full h-10 px-3 rounded-xl bg-agro-cream border border-agro-border"/>
+              <input name="sbpPhone" value="${esc(ps.sbpPhone)}" placeholder="Телефон СБП" class="w-full h-10 px-3 rounded-xl bg-agro-cream border border-agro-border"/>
+              <input name="card" value="${esc(ps.card)}" placeholder="Номер карты" class="w-full h-10 px-3 rounded-xl bg-agro-cream border border-agro-border"/>
+              <input name="recipient" value="${esc(ps.recipient)}" placeholder="Получатель" class="w-full h-10 px-3 rounded-xl bg-agro-cream border border-agro-border"/>
+              <input name="starsUrl" value="${esc(ps.starsUrl)}" placeholder="URL инвойса Stars (необяз.)" class="w-full h-10 px-3 rounded-xl bg-agro-cream border border-agro-border"/>
+              <button type="submit" class="w-full h-10 rounded-xl gold-grad text-agro-dark font-extrabold">Сохранить реквизиты</button>
+            </form>`
+          : t === 'apps' ? `
+            <form data-form="adm-add-app" class="bg-white p-3 rounded-2xl border border-agro-gold space-y-2">
+              <div class="font-extrabold">➕ Добавить своё приложение</div>
+              <input name="name" required placeholder="Название*" class="w-full h-9 px-3 rounded-xl bg-agro-cream border border-agro-border"/>
+              <div class="grid grid-cols-2 gap-2">
+                <select name="cat" class="h-9 px-2 rounded-xl bg-agro-cream border border-agro-border">${CFG.APP_CATS.filter(c => c !== 'Все').map(c => `<option>${c}</option>`).join('')}</select>
+                <input name="emoji" value="🚀" placeholder="Эмодзи" class="h-9 px-3 rounded-xl bg-agro-cream border border-agro-border"/>
+              </div>
+              <input name="url" required placeholder="Ссылка (https://t.me/... или сайт)*" class="w-full h-9 px-3 rounded-xl bg-agro-cream border border-agro-border"/>
+              <input name="short" required placeholder="Краткое описание*" class="w-full h-9 px-3 rounded-xl bg-agro-cream border border-agro-border"/>
+              <button type="submit" class="w-full h-10 rounded-xl gold-grad text-agro-dark font-extrabold">Добавить в витрину</button>
+            </form>
+            ${DB.s.ownerApps.map(a => `<div class="bg-white p-3 rounded-2xl border border-agro-border flex justify-between items-center"><div><b>${esc(a.emoji)} ${esc(a.name)}</b><div class="text-agro-muted">${a.active ? 'Активно' : 'Скрыто'} • ▶ ${a.launches}</div></div><div class="flex gap-1"><button type="button" data-action="adm-app-toggle" data-id="${a.id}" class="px-2 py-1 rounded-lg bg-agro-cream font-bold">${a.active ? 'Скрыть' : 'Показать'}</button><button type="button" data-action="adm-app-del" data-id="${a.id}" class="px-2 py-1 rounded-lg bg-red-50 text-agro-red font-bold">✕</button></div></div>`).join('')}`
+          : t === 'b2b' ? `
+            <div class="font-extrabold">Тендеры (${DB.s.tenders.length}) и Закупки (${DB.s.groupBuys.length})</div>
+            ${DB.s.tenders.map(tn => `<div class="bg-white p-2.5 rounded-xl border border-agro-border flex justify-between items-center"><span class="truncate pr-2">${esc(tn.title)}</span><button type="button" data-action="adm-del-tn" data-id="${tn.id}" class="px-2 py-1 rounded-lg bg-red-50 text-agro-red font-bold">✕</button></div>`).join('')}
+            ${DB.s.groupBuys.map(g => `<div class="bg-white p-2.5 rounded-xl border border-agro-border flex justify-between items-center"><span class="truncate pr-2">${esc(g.title)}</span><button type="button" data-action="adm-del-gb" data-id="${g.id}" class="px-2 py-1 rounded-lg bg-red-50 text-agro-red font-bold">✕</button></div>`).join('')}`
+          : t === 'supa' ? `
+            <form data-form="save-supa" class="bg-white p-3 rounded-2xl border border-agro-border space-y-2">
+              <div class="font-extrabold">🗄️ Подключение Supabase</div>
+              <input name="url" value="${esc(SUPA.cfg.url)}" placeholder="https://xxx.supabase.co" class="w-full h-10 px-3 rounded-xl bg-agro-cream border border-agro-border"/>
+              <input name="key" value="${esc(SUPA.cfg.key)}" placeholder="Supabase Anon Key" class="w-full h-10 px-3 rounded-xl bg-agro-cream border border-agro-border"/>
+              <div class="grid grid-cols-2 gap-2">
+                <button type="submit" class="h-10 rounded-xl gold-grad text-agro-dark font-extrabold">Сохранить</button>
+                <button type="button" data-action="test-supa" class="h-10 rounded-xl agro-grad text-white font-extrabold">Тест связи</button>
+              </div>
+            </form>
+            <button type="button" data-action="copy-sql" class="w-full h-10 rounded-xl bg-white border border-agro-gold font-extrabold">📋 Копировать SQL-миграцию</button>
+            <button type="button" data-action="export-json" class="w-full h-10 rounded-xl bg-white border border-agro-border font-bold">⬇️ Экспорт бэкапа JSON</button>`
+          : `
+            <form data-form="change-pin" class="bg-white p-3.5 rounded-2xl border border-agro-border space-y-2">
+              <div class="font-extrabold">🔐 Смена PIN-кода администратора</div>
+              <input name="cur" type="password" required placeholder="Текущий PIN*" class="w-full h-10 px-3 rounded-xl bg-agro-cream border border-agro-border"/>
+              <input name="nxt" type="password" required pattern="\\d{4,8}" placeholder="Новый PIN (4–8 цифр)*" class="w-full h-10 px-3 rounded-xl bg-agro-cream border border-agro-border"/>
+              <input name="secret" placeholder="Новое секретное слово (необяз.)" class="w-full h-10 px-3 rounded-xl bg-agro-cream border border-agro-border"/>
+              <button type="submit" class="w-full h-10 rounded-xl gold-grad text-agro-dark font-extrabold">Обновить PIN-код</button>
+            </form>`}
+        </div>`);
+    }
+
+    /* ==================== 10. CENTRAL ACTION ROUTER (100% COVERAGE) ==================== */
+    const ACTIONS = {
+      'nav': (_, val) => { ST.tab = val; window.scrollTo({ top: 0 }); render(); },
+      'm-seg': (_, val) => { ST.mSeg = val; render(); },
+      's-seg': (_, val) => { ST.sSeg = val; render(); },
+      'tool-sub': (_, val) => { ST.toolSub = val; render(); },
+      'calc-sub': (_, val) => { ST.calcSub = val; render(); },
+      'ex-sub': (_, val) => { ST.exSub = val; render(); },
+      'sp-sub': (_, val) => { ST.spSub = val; render(); },
+      'ml-sub': (_, val) => { ST.mlSub = val; render(); },
+      'c-mode': (_, val) => { ST.cMode = val; render(); },
+      'cab-tab': (_, val) => { ST.cabTab = val; render(); },
+      'agro-cat': (_, val) => { ST.agroCat = val; render(); },
+      'ls-sp': (_, val) => { ST.lsF.sp = val; render(); },
+      'ls-flag': (_, val) => { ST.lsF[val] = !ST.lsF[val]; render(); },
+      'shop-cat': (_, val) => { ST.shopCat = val; render(); },
+      'feed-type': (_, val) => { ST.feedType = val; render(); },
+      'grain-hub': (_, val) => { ST.grainHub = val; render(); },
+      'sh-work': (_, val) => { ST.shWork = val; render(); },
+      'tn-st': (_, val) => { ST.tnSt = val; render(); },
+      'gb-cat': (_, val) => { ST.gbCat = val; render(); },
+      'app-cat': (_, val) => { ST.appCat = val; render(); },
+      'jump-svc': (_, val) => { ST.tab = 'services'; ST.sSeg = val; window.scrollTo({ top: 0 }); render(); },
+      'jump-tool': (_, val) => { ST.tab = 'services'; ST.sSeg = 'tools'; ST.toolSub = val; window.scrollTo({ top: 0 }); render(); },
+      'close-modal': () => closeModal(),
+      'copy-val': (_, val) => copyText(val, 'Скопировано!'),
+      'open-ext': (_, val) => TG.openUrl(val),
+      'refresh-weather': () => fetchWeather(ST.wReg),
+      'seed-preset': (_, val) => { const pr = CFG.SEED_PRESETS[val]; if (pr) { Object.assign(ST.calc, { crop: val, ...pr }); render(); } },
+      'open-region': () => {
+        openModal(`<div class="p-3.5 agro-grad text-white flex justify-between items-center"><b class="text-sm">📍 Выбор региона</b><button type="button" data-action="close-modal" class="w-8 h-8 rounded-full bg-white/15 font-bold">✕</button></div><div class="p-4 overflow-y-auto space-y-1.5 safe-bottom text-xs">${allRegions().map(r => `<button type="button" data-action="pick-region" data-val="${esc(r)}" class="w-full h-10 px-3 rounded-xl text-left font-bold border ${ST.region === r ? 'agro-grad text-white' : 'bg-white border-agro-border'}">${esc(r)}</button>`).join('')}</div>`);
+      },
+      'pick-region': (_, val) => { ST.region = val; closeModal(); render(); toast('Регион: ' + val); },
+      'open-notifs': () => {
+        DB.s.notifs.forEach(n => { n.read = true; }); DB.save(); render();
+        openModal(`<div class="p-3.5 agro-grad text-white flex justify-between items-center"><b class="text-sm">🔔 Уведомления</b><button type="button" data-action="close-modal" class="w-8 h-8 rounded-full bg-white/15 font-bold">✕</button></div><div class="p-4 overflow-y-auto space-y-2 safe-bottom text-xs">${DB.s.notifs.map(n => `<div class="bg-white p-3 rounded-2xl border border-agro-border"><b>${esc(n.title)}</b><div class="text-agro-muted mt-0.5">${esc(n.text)}</div><div class="text-[10px] text-agro-muted mt-1">${esc(n.time)}</div></div>`).join('')}</div>`);
+      },
+      'open-ad': (id) => showAdModal(id),
+      'open-seller': (id) => showSellerModal(id),
+      'toggle-fav': (id) => {
+        const i = DB.s.favs.indexOf(id);
+        if (i >= 0) DB.s.favs.splice(i, 1); else DB.s.favs.push(id);
+        DB.save(); TG.haptic('light'); render();
+        if (document.getElementById('modal-root').classList.contains('open')) showAdModal(id);
+      },
+      'start-chat': (id) => {
+        const a = DB.s.listings.find(x => x.id === id); if (!a) return;
+        const cid = 'chat_' + a.sellerId;
+        let ch = DB.s.chats.find(x => x.id === cid);
+        if (!ch) { ch = { id: cid, partnerId: a.sellerId, name: a.sellerName, ctx: a.title, unread: 0, msgs: [] }; DB.s.chats.unshift(ch); DB.save(); }
+        closeModal(); ST.tab = 'chats'; ST.activeChat = cid; render();
+      },
+      'ad-to-ctr': (id) => {
+        const a = DB.s.listings.find(x => x.id === id); if (!a) return;
+        resetContract({ tpl: a.mod === 'livestock' ? 'livestock' : a.cat === 'grain' ? 'grain' : 'machinery', seller: a.sellerName, sellerInn: a.sellerInn || '—', buyer: DB.s.user.company || DB.s.user.name, buyerInn: DB.s.user.inn || '—', subj: a.title, qty: a.ls ? a.ls.qty : 1, unit: a.ls ? 'гол.' : 'шт.', price: a.price, city: a.region });
+        closeModal(); ST.tab = 'services'; ST.sSeg = 'contracts'; render(); toast('Договор заполнен по лоту!');
+      },
+      'report-ad': (id) => { DB.s.complaints.push({ id: 'cp_' + Date.now(), adId: id, time: nowTime() }); DB.save(); closeModal(); toast('Жалоба отправлена модератору'); },
+      'del-ad': (id) => { DB.s.listings = DB.s.listings.filter(a => a.id !== id); DB.save(); render(); if (SEC.unlocked && document.getElementById('modal-root').classList.contains('open')) showAdminModal(); toast('Объявление удалено'); },
+      'add-cart': (id) => {
+        const item = DB.s.shop.find(x => x.id === id); if (!item) return;
+        const ex = DB.s.cart.find(x => x.id === id);
+        if (ex) ex.qty++; else DB.s.cart.push({ id: item.id, name: item.name, price: item.price, qty: 1 });
+        DB.save(); TG.haptic('success'); render(); toast('Добавлено в корзину');
+      },
+      'open-cart': () => {
+        const tot = DB.s.cart.reduce((s, i) => s + i.price * i.qty, 0);
+        openModal(`<div class="p-3.5 agro-grad text-white flex justify-between items-center"><b class="text-sm">🛒 Корзина (${fmt(tot)} ₽)</b><button type="button" data-action="close-modal" class="w-8 h-8 rounded-full bg-white/15 font-bold">✕</button></div><div class="p-4 overflow-y-auto space-y-2 safe-bottom text-xs">${DB.s.cart.length ? DB.s.cart.map(i => `<div class="bg-white p-3 rounded-xl border border-agro-border flex justify-between items-center"><div><b>${esc(i.name)}</b><div class="text-agro-green font-bold">${fmt(i.price * i.qty)} ₽</div></div><div class="flex items-center gap-1.5"><button type="button" data-action="cart-dec" data-id="${i.id}" class="w-7 h-7 rounded-lg bg-agro-cream font-bold">−</button><b>${i.qty}</b><button type="button" data-action="cart-inc" data-id="${i.id}" class="w-7 h-7 rounded-lg bg-agro-cream font-bold">+</button></div></div>`).join('') + `<button type="button" data-action="cart-checkout" class="w-full h-11 rounded-xl gold-grad text-agro-dark font-extrabold mt-2">Оформить заказ (${fmt(tot)} ₽)</button>` : '<div class="text-center py-6 text-agro-muted">Корзина пуста</div>'}</div>`);
+      },
+      'cart-inc': (id) => { const i = DB.s.cart.find(x => x.id === id); if (i) { i.qty++; DB.save(); render(); ACTIONS['open-cart'](); } },
+      'cart-dec': (id) => { const i = DB.s.cart.find(x => x.id === id); if (i) { i.qty--; if (i.qty <= 0) DB.s.cart = DB.s.cart.filter(x => x.id !== id); DB.save(); render(); ACTIONS['open-cart'](); } },
+      'cart-checkout': () => {
+        const tot = DB.s.cart.reduce((s, i) => s + i.price * i.qty, 0);
+        DB.s.bookings.unshift({ id: 'ord_' + Date.now(), specName: 'Заказ в Магазине', date: fmtDate(), note: `${DB.s.cart.length} поз. на ${fmt(tot)} ₽` });
+        DB.s.cart = []; DB.save(); closeModal(); render(); toast('Заказ оформлен!');
+      },
+      'open-new-tender': () => {
+        openModal(`<div class="p-3.5 agro-grad text-white flex justify-between items-center"><b class="text-sm">⚖️ Новый тендер</b><button type="button" data-action="close-modal" class="w-8 h-8 rounded-full bg-white/15 font-bold">✕</button></div><form data-form="new-tender" class="p-4 space-y-2.5 safe-bottom text-xs"><input name="title" required placeholder="Что закупаете?*" class="w-full h-10 px-3 rounded-xl bg-white border border-agro-border"/><div class="grid grid-cols-2 gap-2"><select name="cat" class="h-10 px-2 rounded-xl bg-white border border-agro-border">${CFG.TENDER_CATS.filter(c => c !== 'Все').map(c => `<option>${c}</option>`).join('')}</select><input name="vol" type="number" required placeholder="Объём*" class="h-10 px-3 rounded-xl bg-white border border-agro-border"/></div><div class="grid grid-cols-2 gap-2"><input name="unit" value="т" required placeholder="Ед. изм." class="h-10 px-3 rounded-xl bg-white border border-agro-border"/><input name="maxPrice" type="number" required placeholder="Макс. цена ₽*" class="h-10 px-3 rounded-xl bg-white border border-agro-border"/></div><textarea name="desc" rows="2" placeholder="Требования к качеству..." class="w-full p-2.5 rounded-xl bg-white border border-agro-border"></textarea><button type="submit" class="w-full h-11 rounded-xl gold-grad text-agro-dark font-extrabold">Опубликовать тендер</button></form>`);
+      },
+      'open-tender': (id) => {
+        const t = DB.s.tenders.find(x => x.id === id); if (!t) return;
+        const offers = [...t.offers].sort((a, b) => a.price - b.price);
+        openModal(`<div class="p-3.5 agro-grad text-white flex justify-between items-center"><b class="text-sm truncate">${esc(t.title)}</b><button type="button" data-action="close-modal" class="w-8 h-8 rounded-full bg-white/15 font-bold">✕</button></div><div class="p-4 overflow-y-auto flex-1 space-y-3 safe-bottom text-xs"><div class="bg-white p-3 rounded-2xl border border-agro-border"><b>${esc(t.buyerName)}</b> • 📍 ${esc(t.region)}<div class="mt-1">${esc(t.desc)}</div><div class="mt-1 font-bold text-agro-green">До ${fmt(t.maxPrice)} ₽/${esc(t.unit)} • Объём: ${t.vol} ${esc(t.unit)}</div></div><div class="font-extrabold">Предложения поставщиков (${offers.length})</div>${offers.map(o => `<div class="bg-white p-3 rounded-2xl border ${t.winnerOfferId === o.id ? 'border-agro-gold bg-amber-50' : 'border-agro-border'} space-y-1"><div class="flex justify-between"><b>${esc(o.sellerName)}</b><b class="text-agro-green">${fmt(o.price)} ₽/${esc(t.unit)}</b></div><div class="text-agro-muted">${esc(o.comment)} (Срок: ${esc(o.time)})</div>${t.status === 'open' ? `<button type="button" data-action="win-offer" data-id="${t.id}" data-val="${o.id}" class="mt-1 w-full h-8 rounded-xl agro-grad text-white font-bold">Выбрать победителем</button>` : t.winnerOfferId === o.id ? `<button type="button" data-action="tn-to-ctr" data-id="${t.id}" class="mt-1 w-full h-8 rounded-xl gold-grad text-agro-dark font-extrabold">📄 Оформить договор</button>` : ''}</div>`).join('')}${t.status === 'open' ? `<form data-form="add-offer" data-id="${t.id}" class="bg-white p-3 rounded-2xl border border-agro-gold space-y-2"><div class="font-extrabold">Откликнуться (дать цену)</div><div class="grid grid-cols-2 gap-2"><input name="price" type="number" required placeholder="Ваша цена ₽*" class="h-9 px-2.5 rounded-xl bg-agro-cream border border-agro-border"/><input name="time" value="3 дня" placeholder="Срок" class="h-9 px-2.5 rounded-xl bg-agro-cream border border-agro-border"/></div><input name="comment" placeholder="Комментарий..." class="w-full h-9 px-2.5 rounded-xl bg-agro-cream border border-agro-border"/><button type="submit" class="w-full h-10 rounded-xl gold-grad text-agro-dark font-extrabold">Отправить предложение</button></form>` : ''}</div>`);
+      },
+      'win-offer': (id, val) => {
+        const t = DB.s.tenders.find(x => x.id === id); if (!t) return;
+        t.status = 'closed'; t.winnerOfferId = val; DB.save(); ACTIONS['open-tender'](id); render(); toast('Победитель выбран!');
+      },
+      'tn-to-ctr': (id) => {
+        const t = DB.s.tenders.find(x => x.id === id); if (!t) return;
+        const o = t.offers.find(x => x.id === t.winnerOfferId) || t.offers[0];
+        resetContract({ tpl: t.cat === 'Животные' ? 'livestock' : 'grain', seller: o ? o.sellerName : 'Поставщик', buyer: t.buyerName, subj: t.title, qty: t.vol, unit: t.unit, price: o ? o.price : t.maxPrice, city: t.region });
+        closeModal(); ST.tab = 'services'; ST.sSeg = 'contracts'; render(); toast('Договор по тендеру готов!');
+      },
+      'open-new-gb': () => {
+        openModal(`<div class="p-3.5 agro-grad text-white flex justify-between items-center"><b class="text-sm">🤝 Новая совместная закупка</b><button type="button" data-action="close-modal" class="w-8 h-8 rounded-full bg-white/15 font-bold">✕</button></div><form data-form="new-gb" class="p-4 space-y-2.5 safe-bottom text-xs"><input name="title" required placeholder="Товар (напр. Карбамид)*" class="w-full h-10 px-3 rounded-xl bg-white border border-agro-border"/><div class="grid grid-cols-2 gap-2"><select name="cat" class="h-10 px-2 rounded-xl bg-white border border-agro-border">${CFG.GB_CATS.filter(c => c !== 'Все').map(c => `<option>${c}</option>`).join('')}</select><input name="target" type="number" required placeholder="Цель (тонн)*" class="h-10 px-3 rounded-xl bg-white border border-agro-border"/></div><div class="grid grid-cols-2 gap-2"><input name="retail" type="number" required placeholder="Розница ₽/т*" class="h-10 px-3 rounded-xl bg-white border border-agro-border"/><input name="wholesale" type="number" required placeholder="Опт ₽/т*" class="h-10 px-3 rounded-xl bg-white border border-agro-border"/></div><button type="submit" class="w-full h-11 rounded-xl gold-grad text-agro-dark font-extrabold">Открыть пул</button></form>`);
+      },
+      'open-join-gb': (id) => {
+        const g = DB.s.groupBuys.find(x => x.id === id); if (!g) return;
+        const savePerUnit = Math.max(0, g.retail - g.wholesale);
+        openModal(`<div class="p-3.5 agro-grad text-white flex justify-between items-center"><b class="text-sm truncate">${esc(g.title)}</b><button type="button" data-action="close-modal" class="w-8 h-8 rounded-full bg-white/15 font-bold">✕</button></div><form data-form="join-gb" data-id="${g.id}" class="p-4 space-y-2.5 safe-bottom text-xs"><div class="p-3 rounded-xl agro-grad text-white">Экономия: <b class="text-agro-goldLight">${fmt(savePerUnit)} ₽/${esc(g.unit)}</b></div><input name="vol" type="number" value="5" min="1" required placeholder="Ваш объём (${esc(g.unit)})*" class="w-full h-11 px-3 rounded-xl bg-white border border-agro-border font-bold"/><button type="submit" class="w-full h-11 rounded-xl gold-grad text-agro-dark font-extrabold">Подтвердить участие</button></form>`);
+      },
+      'ctr-tpl': (_, val) => { ST.ctr.tpl = val; render(); },
+      'ctr-print': () => { const pa = document.getElementById('print-area'); pa.innerHTML = contractHTML(ST.ctr); pa.classList.remove('hidden'); window.print(); pa.classList.add('hidden'); },
+      'ctr-dl': () => {
+        const html = `<!DOCTYPE html><html lang="ru"><head><meta charset="UTF-8"><title>Договор ${esc(ST.ctr.num)}</title></head><body style="max-width:800px;margin:24px auto;padding:16px;">${contractHTML(ST.ctr)}</body></html>`;
+        const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([html], { type: 'text/html;charset=utf-8' })); a.download = `Dogovor_${ST.ctr.num}.html`; a.click(); toast('Файл договора скачан!');
+      },
+      'ctr-copy': () => copyText(document.getElementById('ctr-preview')?.innerText || '', 'Текст договора скопирован!'),
+      'ctr-save': () => { DB.s.contracts.unshift(Object.assign({ id: 'ct_' + Date.now() }, ST.ctr)); DB.save(); toast('Сохранено в «Мои договоры»!'); },
+      'load-ctr': (id) => { const c = DB.s.contracts.find(x => x.id === id); if (c) { ST.ctr = Object.assign({}, c); ST.tab = 'services'; ST.sSeg = 'contracts'; render(); } },
+      'open-book-spec': (id) => {
+        const s = DB.s.specs.find(x => x.id === id); if (!s) return;
+        openModal(`<div class="p-3.5 agro-grad text-white flex justify-between items-center"><b class="text-sm">${esc(s.name)}</b><button type="button" data-action="close-modal" class="w-8 h-8 rounded-full bg-white/15 font-bold">✕</button></div><form data-form="book-spec" data-id="${s.id}" class="p-4 space-y-2.5 safe-bottom text-xs"><input name="date" type="date" value="${new Date().toISOString().slice(0, 10)}" required class="w-full h-10 px-3 rounded-xl bg-white border border-agro-border"/><select name="fmt" class="w-full h-10 px-2.5 rounded-xl bg-white border border-agro-border"><option>Онлайн-консультация</option><option>Выезд в хозяйство / на поле</option></select><textarea name="note" rows="2" required placeholder="Опишите задачу (культура / поголовье)..." class="w-full p-2.5 rounded-xl bg-white border border-agro-border"></textarea><button type="submit" class="w-full h-11 rounded-xl gold-grad text-agro-dark font-extrabold">Подтвердить запись</button></form>`);
+      },
+      'book-truck': (id) => {
+        const t = DB.s.trucks.find(x => x.id === id); if (!t) return;
+        const est = Math.max(t.min, ST.trKm * t.pKm);
+        const cid = 'chat_' + t.id;
+        let ch = DB.s.chats.find(x => x.id === cid);
+        if (!ch) { ch = { id: cid, partnerId: t.id, name: t.name, ctx: t.truck, unread: 0, msgs: [] }; DB.s.chats.unshift(ch); }
+        ch.msgs.push({ me: true, txt: `Заявка на скотовоз: ${ST.trKm} км, ${ST.trHeads} гол. (~${fmt(est)} ₽).`, time: nowTime() });
+        DB.save(); ST.tab = 'chats'; ST.activeChat = cid; render(); toast('Заявка отправлена перевозчику!');
+      },
+      'open-new-share': () => {
+        openModal(`<div class="p-3.5 agro-grad text-white flex justify-between items-center"><b class="text-sm">🚜 Добавить в Агрошеринг</b><button type="button" data-action="close-modal" class="w-8 h-8 rounded-full bg-white/15 font-bold">✕</button></div><form data-form="new-share" class="p-4 space-y-2.5 safe-bottom text-xs"><input name="name" required placeholder="Техника (напр. Acros 585)*" class="w-full h-10 px-3 rounded-xl bg-white border border-agro-border"/><div class="grid grid-cols-2 gap-2"><select name="work" class="h-10 px-2 rounded-xl bg-white border border-agro-border">${CFG.WORK_TYPES.filter(w => w !== 'Все').map(w => `<option>${w}</option>`).join('')}</select><input name="dates" required placeholder="Свободные даты*" class="h-10 px-3 rounded-xl bg-white border border-agro-border"/></div><div class="grid grid-cols-2 gap-2"><input name="cap" type="number" required placeholder="га/смену*" class="h-10 px-3 rounded-xl bg-white border border-agro-border"/><input name="rate" type="number" required placeholder="Цена ₽/га*" class="h-10 px-3 rounded-xl bg-white border border-agro-border"/></div><label class="flex items-center gap-1.5 font-bold"><input name="fuel" type="checkbox"/> Топливо (ГСМ) включено</label><button type="submit" class="w-full h-11 rounded-xl gold-grad text-agro-dark font-extrabold">Разместить технику</button></form>`);
+      },
+      'open-book-share': (id) => {
+        const m = DB.s.sharing.find(x => x.id === id); if (!m) return;
+        openModal(`<div class="p-3.5 agro-grad text-white flex justify-between items-center"><b class="text-sm truncate">${esc(m.name)}</b><button type="button" data-action="close-modal" class="w-8 h-8 rounded-full bg-white/15 font-bold">✕</button></div><form data-form="book-share" data-id="${m.id}" class="p-4 space-y-2.5 safe-bottom text-xs"><div class="p-3 rounded-xl agro-grad text-white">Ставка: <b class="text-agro-goldLight">${fmt(m.rate)} ₽/га</b> • Выработка: ${m.cap} га/см.</div><input name="ha" type="number" value="100" required placeholder="Площадь (га)*" class="w-full h-10 px-3 rounded-xl bg-white border border-agro-border font-bold"/><input name="dates" value="${esc(m.dates)}" required placeholder="Даты*" class="w-full h-10 px-3 rounded-xl bg-white border border-agro-border"/><input name="loc" value="${esc(DB.s.user.region)}" required placeholder="Поле*" class="w-full h-10 px-3 rounded-xl bg-white border border-agro-border"/><button type="submit" class="w-full h-11 rounded-xl gold-grad text-agro-dark font-extrabold">Забронировать и открыть чат</button></form>`);
+      },
+      'toggle-offline': () => { ST.testOffline = !ST.testOffline; render(); toast(ST.testOffline ? 'Режим «В поле» (офлайн) ВКЛ' : 'Связь восстановлена!'); },
+      'set-cover': (_, val) => { ST.draftCover = Number(val) || 0; render(); },
+      'save-draft-btn': () => {
+        const f = document.getElementById('create-form'); if (!f) return;
+        const fd = new FormData(f);
+        const d = { id: ST.draftEditId || ('dr_' + Date.now()), mode: ST.cMode, title: fd.get('title') || 'Без названия', species: fd.get('species'), breed: fd.get('breed'), age: fd.get('age'), qty: fd.get('qty'), weight: fd.get('weight'), mercury: fd.get('mercury') === 'on', pedigree: fd.get('pedigree') === 'on', horriot: fd.get('horriot'), videoUrl: fd.get('videoUrl'), cat: fd.get('cat'), price: Number(fd.get('price')) || 0, region: fd.get('region'), desc: fd.get('desc') || '', photos: [...ST.draftPhotos], at: Date.now() };
+        DRAFTS.save(d).then(() => { ST.draftPhotos = []; ST.draftEditId = null; ST.draftForm = null; render(); toast('Черновик сохранён в память!'); });
+      },
+      'edit-draft': (id) => { const d = DRAFTS.list.find(x => x.id === id); if (!d) return; ST.cMode = d.mode || 'livestock'; ST.draftPhotos = [...(d.photos || [])]; ST.draftEditId = d.id; ST.draftForm = d; ST.tab = 'create'; render(); },
+      'del-draft': (id) => { DRAFTS.remove(id).then(() => { render(); toast('Черновик удалён'); }); },
+      'pub-draft': (id) => { if (isOffline()) return toast('Нет связи', 'err'); const d = DRAFTS.list.find(x => x.id === id); if (d) publishDraftObj(d).then(() => { render(); toast('Черновик опубликован!'); }); },
+      'pub-all-drafts': () => { if (isOffline()) return toast('Нет связи', 'err'); Promise.all([...DRAFTS.list].map(publishDraftObj)).then(() => { render(); toast('Все черновики опубликованы!'); }); },
+      'launch-app': (id) => { const a = DB.s.ownerApps.find(x => x.id === id); if (!a) return; a.launches++; DB.save(); render(); TG.openUrl(a.url); },
+      'open-chat': (id) => { ST.activeChat = id; render(); },
+      'chat-back': () => { ST.activeChat = null; render(); },
+      'chat-quick': (_, val) => { const ch = DB.s.chats.find(c => c.id === ST.activeChat); if (!ch) return; ch.msgs.push({ me: true, txt: val, time: nowTime() }); DB.save(); render(); },
+      'open-profile': () => {
+        const u = DB.s.user;
+        openModal(`<div class="p-3.5 agro-grad text-white flex justify-between items-center"><b class="text-sm">✏️ Профиль Telegram</b><button type="button" data-action="close-modal" class="w-8 h-8 rounded-full bg-white/15 font-bold">✕</button></div><form data-form="save-profile" class="p-4 space-y-2.5 safe-bottom text-xs"><input name="name" value="${esc(u.name)}" required placeholder="Имя*" class="w-full h-10 px-3 rounded-xl bg-white border border-agro-border"/><input name="company" value="${esc(u.company)}" placeholder="Хозяйство / Компания" class="w-full h-10 px-3 rounded-xl bg-white border border-agro-border"/><input name="inn" value="${esc(u.inn)}" placeholder="ИНН" class="w-full h-10 px-3 rounded-xl bg-white border border-agro-border"/><input name="phone" value="${esc(u.phone)}" placeholder="Телефон" class="w-full h-10 px-3 rounded-xl bg-white border border-agro-border"/><button type="submit" class="w-full h-11 rounded-xl gold-grad text-agro-dark font-extrabold">Сохранить профиль</button></form>`);
+      },
+      'open-pay': (id, val) => { ST.payModal = { tariffId: val || 'vip7', targetAdId: id || null, method: 'stars', receiptImg: '' }; showPayModal(); },
+      'pay-tar': (_, val) => { ST.payModal.tariffId = val; showPayModal(); },
+      'pay-method': (_, val) => { ST.payModal.method = val; showPayModal(); },
+      'pay-stars-go': () => {
+        const tar = CFG.TARIFFS.find(x => x.id === ST.payModal.tariffId); if (!tar) return;
+        TG.haptic('success');
+        if (DB.s.paySettings.starsUrl && TG.api && TG.api.openInvoice) { try { TG.api.openInvoice(DB.s.paySettings.starsUrl); } catch (e) {} }
+        DB.s.payments.unshift({ id: 'pay_' + Date.now(), userId: DB.s.user.id, userName: DB.s.user.name, tariffId: tar.id, tariffName: tar.name, targetAdId: ST.payModal.targetAdId, method: 'stars', amount: tar.stars, currency: '⭐', receiptImg: '', status: 'pending', at: Date.now() });
+        DB.save(); closeModal(); render(); toast('Заявка Telegram Stars создана!');
+      },
+      'open-admin': () => { if (SEC.unlocked) showAdminModal(); else { ST.pinBuf = ''; ST.pinErr = ''; ST.pinRec = false; showPinModal(); } },
+      'admin-lock': () => { SEC.unlocked = false; closeModal(); toast('Админ-панель заблокирована'); },
+      'adm-tab': (_, val) => { ST.adminTab = val; showAdminModal(); },
+      'pin-rec-toggle': () => { ST.pinRec = !ST.pinRec; showPinModal(); },
+      'pin-key': (_, val) => {
+        if (val === '⌫') ST.pinBuf = ST.pinBuf.slice(0, -1);
+        else if (val === '✓') {
+          if (SEC.verify(ST.pinBuf)) { SEC.unlocked = true; TG.haptic('success'); showAdminModal(); return; }
+          ST.pinErr = 'Неверный PIN-код'; ST.pinBuf = ''; TG.haptic('error');
+        } else if (ST.pinBuf.length < 8) { ST.pinBuf += val; ST.pinErr = ''; }
+        showPinModal();
+      },
+      'adm-vip': (id) => { const a = DB.s.listings.find(x => x.id === id); if (a) { a.vip = !a.vip; DB.save(); showAdminModal(); render(); } },
+      'adm-vet': (id) => { const a = DB.s.listings.find(x => x.id === id); if (a) { a.vetVerified = !a.vetVerified; DB.save(); showAdminModal(); render(); } },
+      'adm-pay-ok': (id) => handleAdmPay(id, 'approved'),
+      'adm-pay-no': (id) => handleAdmPay(id, 'rejected'),
+      'adm-app-toggle': (id) => { const a = DB.s.ownerApps.find(x => x.id === id); if (a) { a.active = !a.active; DB.save(); showAdminModal(); render(); } },
+      'adm-app-del': (id) => { DB.s.ownerApps = DB.s.ownerApps.filter(x => x.id !== id); DB.save(); showAdminModal(); render(); },
+      'adm-del-tn': (id) => { DB.s.tenders = DB.s.tenders.filter(x => x.id !== id); DB.save(); showAdminModal(); render(); },
+      'adm-del-gb': (id) => { DB.s.groupBuys = DB.s.groupBuys.filter(x => x.id !== id); DB.save(); showAdminModal(); render(); },
+      'test-supa': () => { SUPA.test().then(r => toast(r.msg, r.ok ? 'ok' : 'err')); },
+      'copy-sql': () => copyText(CFG.SQL, 'SQL-миграция скопирована!'),
+      'export-json': () => {
+        const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([JSON.stringify(DB.s, null, 2)], { type: 'application/json' })); a.download = 'agro_market_backup.json'; a.click(); toast('Бэкап скачан!');
+      }
+    };
+
+    function handleAdmPay(id, status) {
+      const p = DB.s.payments.find(x => x.id === id); if (!p) return;
+      p.status = status;
+      if (status === 'approved') {
+        const tar = CFG.TARIFFS.find(x => x.id === p.tariffId);
+        if (tar && tar.kind === 'pro') DB.s.user.pro = true;
+        else if (tar && tar.kind === 'biz') DB.s.user.business = true;
+        else if (p.targetAdId) { const ad = DB.s.listings.find(x => x.id === p.targetAdId); if (ad) ad.vip = true; }
+        DB.s.notifs.unshift({ id: 'n_' + Date.now(), title: 'Оплата подтверждена!', text: `Услуга «${p.tariffName}» активирована.`, time: nowTime(), read: false });
+      }
+      DB.save(); showAdminModal(); render();
+      toast(status === 'approved' ? 'Подтверждено и активировано!' : 'Заявка отклонена');
+    }
+
+    async function publishDraftObj(d) {
+      const u = DB.s.user, isLs = d.mode === 'livestock';
+      DB.s.listings.unshift({
+        id: 'ad_' + Date.now() + Math.floor(Math.random() * 99), mod: isLs ? 'livestock' : 'agro', cat: isLs ? 'livestock' : (d.cat || 'machinery'),
+        title: d.title, price: Number(d.price) || 0, unit: isLs ? '₽/гол' : '₽', region: d.region || u.region, desc: d.desc || '',
+        sellerId: u.id, sellerName: u.company || u.name, sellerInn: u.inn, phone: u.phone, vip: u.pro, vetVerified: false, status: 'active', at: Date.now(),
+        photos: d.photos && d.photos.length ? d.photos : [svgImg('#0F3D2E', isLs ? '🐄' : '🚜', d.title.slice(0, 16), d.region)],
+        videoUrl: d.videoUrl || '',
+        ls: isLs ? { species: d.species || 'cattle', breed: d.breed || '', age: Number(d.age) || 12, gender: 'Самка', qty: Number(d.qty) || 1, weight: Number(d.weight) || 300, pricing: 'head', mercury: !!d.mercury, horriot: d.horriot || '', pedigree: !!d.pedigree } : null
+      });
+      DB.save(); await DRAFTS.remove(d.id);
+    }
+
+    /* ==================== 11. GLOBAL EVENT DELEGATION ==================== */
+    document.addEventListener('click', e => {
+      if (e.target.id === 'modal-root') return closeModal();
+      const el = e.target.closest('[data-action]');
+      if (!el) return;
+      const fn = ACTIONS[el.dataset.action];
+      if (fn) { TG.haptic('light'); fn(el.dataset.id, el.dataset.val, el); }
+    });
+
+    document.addEventListener('keydown', e => { if (e.key === 'Escape') closeModal(); });
+
+    document.addEventListener('submit', async e => {
+      const f = e.target.closest('[data-form]');
+      if (!f) return;
+      e.preventDefault();
+      const fd = new FormData(f), type = f.dataset.form, u = DB.s.user;
+      if (type === 'new-listing') {
+        const isLs = ST.cMode === 'livestock';
+        if (isOffline()) {
+          const d = { id: ST.draftEditId || ('dr_' + Date.now()), mode: ST.cMode, title: fd.get('title'), species: fd.get('species'), breed: fd.get('breed'), age: fd.get('age'), qty: fd.get('qty'), weight: fd.get('weight'), mercury: fd.get('mercury') === 'on', pedigree: fd.get('pedigree') === 'on', horriot: fd.get('horriot'), videoUrl: fd.get('videoUrl'), cat: fd.get('cat'), price: Number(fd.get('price')), region: fd.get('region'), desc: fd.get('desc'), photos: [...ST.draftPhotos], at: Date.now() };
+          await DRAFTS.save(d); ST.draftPhotos = []; ST.draftEditId = null; ST.draftForm = null; render();
+          return toast('Нет связи — сохранено в Офлайн-черновики!');
+        }
+        const photos = ST.draftPhotos.length ? [ST.draftPhotos[ST.draftCover], ...ST.draftPhotos.filter((_, i) => i !== ST.draftCover)] : [svgImg('#0F3D2E', isLs ? '🐄' : '🚜', String(fd.get('title')).slice(0, 16), fd.get('region'))];
+        DB.s.listings.unshift({
+          id: 'ad_' + Date.now(), mod: isLs ? 'livestock' : 'agro', cat: isLs ? 'livestock' : fd.get('cat'),
+          title: fd.get('title'), price: Number(fd.get('price')), unit: isLs ? '₽/гол' : '₽',
+          region: fd.get('region'), desc: fd.get('desc'), sellerId: u.id, sellerName: u.company || u.name, sellerInn: u.inn, phone: u.phone,
+          vip: u.pro, vetVerified: false, status: 'active', at: Date.now(), photos, videoUrl: fd.get('videoUrl') || '',
+          ls: isLs ? { species: fd.get('species'), breed: fd.get('breed'), age: Number(fd.get('age')), gender: 'Самка', qty: Number(fd.get('qty')), weight: Number(fd.get('weight')), pricing: 'head', mercury: fd.get('mercury') === 'on', horriot: fd.get('horriot') || '', pedigree: fd.get('pedigree') === 'on' } : null
+        });
+        if (ST.draftEditId) await DRAFTS.remove(ST.draftEditId);
+        ST.draftPhotos = []; ST.draftCover = 0; ST.draftEditId = null; ST.draftForm = null; DB.save(); ST.tab = 'market'; ST.mSeg = isLs ? 'livestock' : 'agro'; render(); toast('Объявление опубликовано!');
+      } else if (type === 'new-tender') {
+        DB.s.tenders.unshift({ id: 'tn_' + Date.now(), title: fd.get('title'), cat: fd.get('cat'), buyerId: u.id, buyerName: u.company || u.name, region: u.region, vol: Number(fd.get('vol')), unit: fd.get('unit'), maxPrice: Number(fd.get('maxPrice')), deadline: '2026-12-30', status: 'open', winnerOfferId: null, desc: fd.get('desc') || '', offers: [] });
+        DB.save(); closeModal(); ST.tab = 'services'; ST.sSeg = 'tenders'; render(); toast('Тендер опубликован!');
+      } else if (type === 'add-offer') {
+        const t = DB.s.tenders.find(x => x.id === f.dataset.id); if (!t) return;
+        t.offers.push({ id: 'of_' + Date.now(), sellerId: u.id, sellerName: u.company || u.name, price: Number(fd.get('price')), vol: t.vol, time: fd.get('time'), comment: fd.get('comment') || '' });
+        DB.save(); ACTIONS['open-tender'](t.id); render(); toast('Отклик отправлен!');
+      } else if (type === 'new-gb') {
+        DB.s.groupBuys.unshift({ id: 'gb_' + Date.now(), title: fd.get('title'), cat: fd.get('cat'), supplier: u.company || u.name, region: u.region, target: Number(fd.get('target')), collected: 0, unit: 'т', retail: Number(fd.get('retail')), wholesale: Number(fd.get('wholesale')), closing: '2026-12-30', status: 'open', joins: [] });
+        DB.save(); closeModal(); ST.tab = 'services'; ST.sSeg = 'groupbuys'; render(); toast('Совместная закупка открыта!');
+      } else if (type === 'join-gb') {
+        const g = DB.s.groupBuys.find(x => x.id === f.dataset.id); if (!g) return;
+        const v = Number(fd.get('vol')) || 1;
+        g.collected += v; g.joins.push({ user: u.company || u.name, vol: v }); DB.save(); closeModal(); render(); toast(`Вы присоединились (+${v} ${g.unit})!`);
+      } else if (type === 'book-spec') {
+        const s = DB.s.specs.find(x => x.id === f.dataset.id); if (!s) return;
+        DB.s.bookings.unshift({ id: 'bk_' + Date.now(), specName: s.name, date: fd.get('date'), note: `${fd.get('fmt')}: ${fd.get('note')}` });
+        const cid = 'chat_' + s.id;
+        let ch = DB.s.chats.find(x => x.id === cid);
+        if (!ch) { ch = { id: cid, partnerId: s.id, name: s.name, ctx: s.title, unread: 0, msgs: [] }; DB.s.chats.unshift(ch); }
+        ch.msgs.push({ me: true, txt: `Запись на ${fd.get('date')} (${fd.get('fmt')}): ${fd.get('note')}`, time: nowTime() });
+        DB.save(); closeModal(); ST.tab = 'chats'; ST.activeChat = cid; render(); toast('Запись создана!');
+      } else if (type === 'new-share') {
+        DB.s.sharing.unshift({ id: 'sh_' + Date.now(), name: fd.get('name'), work: fd.get('work'), owner: u.company || u.name, ownerId: u.id, region: u.region, dates: fd.get('dates'), cap: Number(fd.get('cap')), rate: Number(fd.get('rate')), fuel: fd.get('fuel') === 'on' });
+        DB.save(); closeModal(); render(); toast('Техника добавлена!');
+      } else if (type === 'book-share') {
+        const m = DB.s.sharing.find(x => x.id === f.dataset.id); if (!m) return;
+        const ha = Number(fd.get('ha')) || 1, tot = ha * m.rate;
+        DB.s.bookings.unshift({ id: 'bk_' + Date.now(), specName: `Агрошеринг: ${m.name}`, date: fd.get('dates'), note: `${ha} га • ${fmt(tot)} ₽ • ${fd.get('loc')}` });
+        const cid = 'chat_' + m.ownerId;
+        let ch = DB.s.chats.find(x => x.id === cid);
+        if (!ch) { ch = { id: cid, partnerId: m.ownerId, name: m.owner, ctx: m.name, unread: 0, msgs: [] }; DB.s.chats.unshift(ch); }
+        ch.msgs.push({ me: true, txt: `Бронь Агрошеринга: ${m.name}, ${ha} га (${fmt(tot)} ₽), даты: ${fd.get('dates')}`, time: nowTime() });
+        DB.save(); closeModal(); ST.tab = 'chats'; ST.activeChat = cid; render(); toast('Бронь оформлена!');
+      } else if (type === 'send-msg') {
+        const ch = DB.s.chats.find(c => c.id === ST.activeChat); if (!ch) return;
+        ch.msgs.push({ me: true, txt: fd.get('txt'), time: nowTime() }); DB.save(); render();
+      } else if (type === 'add-review') {
+        DB.s.reviews.unshift({ id: 'rv_' + Date.now(), sellerId: f.dataset.id, author: u.name, rating: Number(fd.get('rating')), text: fd.get('text'), date: fmtDate() });
+        DB.save(); showSellerModal(f.dataset.id); toast('Отзыв добавлен!');
+      } else if (type === 'save-profile') {
+        Object.assign(DB.s.user, { name: fd.get('name'), company: fd.get('company'), inn: fd.get('inn'), phone: fd.get('phone') });
+        DB.save(); closeModal(); render(); toast('Профиль сохранён!');
+      } else if (type === 'pay-sbp') {
+        const tar = CFG.TARIFFS.find(x => x.id === ST.payModal.tariffId); if (!tar) return;
+        DB.s.payments.unshift({ id: 'pay_' + Date.now(), userId: u.id, userName: fd.get('payer'), tariffId: tar.id, tariffName: tar.name, targetAdId: ST.payModal.targetAdId, method: 'sbp', amount: tar.rub, currency: '₽', receiptImg: ST.payModal.receiptImg, status: 'pending', at: Date.now() });
+        DB.save(); closeModal(); render(); toast('Чек отправлен на проверку!');
+      } else if (type === 'save-pay-cfg') {
+        DB.s.paySettings = { bank: fd.get('bank'), sbpPhone: fd.get('sbpPhone'), card: fd.get('card'), recipient: fd.get('recipient'), starsUrl: fd.get('starsUrl') };
+        DB.save(); toast('Реквизиты сохранены!');
+      } else if (type === 'adm-add-app') {
+        DB.s.ownerApps.unshift({ id: 'app_' + Date.now(), name: fd.get('name'), cat: fd.get('cat'), url: fd.get('url'), short: fd.get('short'), emoji: fd.get('emoji') || '📱', img: '', badge: 'NEW', pinned: false, active: true, launches: 0 });
+        DB.save(); showAdminModal(); render(); toast('Приложение добавлено!');
+      } else if (type === 'save-supa') {
+        SUPA.save(fd.get('url'), fd.get('key')); toast('Настройки Supabase сохранены');
+      } else if (type === 'change-pin') {
+        const r = SEC.change(fd.get('cur'), fd.get('nxt'), fd.get('secret')); toast(r.msg, r.ok ? 'ok' : 'err');
+      } else if (type === 'pin-recover') {
+        const r = SEC.recover(fd.get('word'), fd.get('nxt'));
+        if (r.ok) { SEC.unlocked = true; showAdminModal(); } toast(r.msg, r.ok ? 'ok' : 'err');
+      }
+    });
+
+    document.addEventListener('input', e => {
+      const t = e.target;
+      if (t.dataset.input === 'search') { ST.q = t.value; render(); }
+      else if (t.dataset.input === 'app-q') { ST.appQ = t.value; render(); }
+      else if (t.dataset.input === 'grain-tons') { ST.grainTons = Number(t.value) || 0; render(); }
+      else if (t.dataset.input === 'tr-km') { ST.trKm = Number(t.value) || 0; render(); }
+      else if (t.dataset.input === 'tr-heads') { ST.trHeads = Number(t.value) || 0; render(); }
+      else if (t.dataset.calc) { ST.calc[t.dataset.calc] = t.type === 'number' ? (Number(t.value) || 0) : t.value; render(); }
+      else if (t.dataset.ctr) { ST.ctr[t.dataset.ctr] = t.value; const pv = document.getElementById('ctr-preview'); if (pv) pv.innerHTML = contractHTML(ST.ctr); }
+    });
+
+    document.addEventListener('change', async e => {
+      const t = e.target;
+      if (t.dataset.change === 'draft-photos') {
+        for (const file of Array.from(t.files || []).slice(0, 5 - ST.draftPhotos.length)) {
+          try { ST.draftPhotos.push(await compressImg(file)); } catch (err) {}
+        }
+        render();
+      } else if (t.dataset.change === 'w-reg') { fetchWeather(t.value); }
+      else if (t.dataset.change === 'pay-receipt' && t.files && t.files[0]) {
+        try { ST.payModal.receiptImg = await compressImg(t.files[0], 540); showPayModal(); } catch (err) {}
+      } else if (t.dataset.calc) { ST.calc[t.dataset.calc] = t.value; render(); }
+      else if (t.dataset.ctr) { ST.ctr[t.dataset.ctr] = t.value; const pv = document.getElementById('ctr-preview'); if (pv) pv.innerHTML = contractHTML(ST.ctr); }
+    });
+
+    /* ==================== 12. BOOT ==================== */
+    window.addEventListener('online', () => { render(); if (DRAFTS.list.length) toast(`Связь восстановлена! Черновиков: ${DRAFTS.list.length}`); });
+    window.addEventListener('offline', () => { render(); toast('Нет связи — включён офлайн-режим', 'err'); });
+    window.addEventListener('DOMContentLoaded', async () => {
+      TG.init(); SEC.init(); SUPA.init(); DB.init(); await DRAFTS.init(); resetContract(); render();
+    });
+  })();
+  </script>
+</body>
+</html>
